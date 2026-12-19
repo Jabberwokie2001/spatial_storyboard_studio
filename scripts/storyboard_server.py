@@ -58,7 +58,7 @@ def _jit_context(prompt_txt):
             scored.append((hits, json.dumps(item)[:180]))
     scored.sort(key=lambda x: x[0], reverse=True)
     picked = [s[1] for s in scored[:2]]
-    ldg_p = pathlib.Path(str(STUDIO_ROOT / 'ledgers', 'logic_structure_ledger.json'))
+    ldg_p = STUDIO_ROOT / 'ledgers' / 'logic_structure_ledger.json'
     hubs = {}
     if ldg_p.exists():
         try:
@@ -120,7 +120,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     'scale': float(it.get('scale', 1.6)),
                     'color': str(it.get('color', '#facc15')),
                 })
-            out_p = pathlib.Path(str(STUDIO_ROOT / 'ledgers', 'sky_mmo_scene_placements.json'))
+            out_p = STUDIO_ROOT / 'ledgers' / 'sky_mmo_scene_placements.json'
             out_p.parent.mkdir(parents=True, exist_ok=True)
             out_p.write_text(json.dumps(items, indent=2) + '\n', encoding='utf-8')
             return self._json(200, {'ok': True, 'count': len(items), 'path': str(out_p)})
