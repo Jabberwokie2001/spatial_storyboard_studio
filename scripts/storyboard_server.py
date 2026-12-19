@@ -163,12 +163,25 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 from iterative_mesh_step import build_iterative_step
                 _pm = _re.search(r'(assets/models/[A-Za-z0-9_.-]+\.glb)', notes_s)
                 _mt = max(1500, min(40000, int(body.get('max_tris', 12000) or 12000)))
-                _stg = 'cleanup' if any(w in blob for w in ('clean', 'island', 'float', 'weld', 'bridge', 'lint', 'solid')) else ('zones' if any(w in blob for w in ('crevice', 'paint', 'zone', 'color', 'contrast', 'ao', 'shade')) else ('attachments' if any(w in blob for w in ('top', 'detail', 'fin', 'attach', 'socket', 'greeble', 'marker')) else 'auto'))
+                _req_tool = str(body.get('tool', '') or '').strip().lower()
+                _stg = _req_tool if _req_tool in ('cleanup', 'attachments', 'zones', 'auto') else ('zones' if _req_tool == 'amber-zones' else ('cleanup' if any(w in blob for w in ('clean', 'island', 'float', 'weld', 'bridge', 'lint', 'solid')) else ('zones' if any(w in blob for w in ('crevice', 'paint', 'zone', 'color', 'contrast', 'ao', 'shade')) else ('attachments' if any(w in blob for w in ('top', 'detail', 'fin', 'attach', 'socket', 'greeble', 'marker')) else 'auto'))))
                 _raw_img = str(nd.get('img', '') or '')
                 _img_arg = '' if _raw_img.startswith('data:') else _raw_img
-                _prev_arg = _pm.group(1) if _pm else ''
+                _prev_arg = '' if _req_tool == 'crop-right' else (_pm.group(1) if _pm else '')
+                if _req_tool == 'crop-right' and _img_arg:
+                    _src_f = (OUT / _img_arg.split('?', 1)[0]).resolve()
+                    if _src_f.is_relative_to(OUT.resolve()) and _src_f.is_file():
+                        from PIL import Image as _PILIm
+                        _im = _PILIm.open(_src_f).convert('RGBA')
+                        _cw, _ch = _im.size
+                        _cdir = OUT / 'circle3_scratch'
+                        _cdir.mkdir(parents=True, exist_ok=True)
+                        _cname = f'{sid}_crop.png'
+                        _im.crop((int(_cw * 0.78), 0, _cw, _ch)).save(_cdir / _cname)
+                        _img_arg = f'circle3_scratch/{_cname}'
+                _use_amber = ('amber' in blob) or (_req_tool == 'amber-zones')
                 try:
-                    res = build_iterative_step(sid, img_rel=_img_arg, prev_glb_rel=_prev_arg, amber=('amber' in blob), max_tris=_mt, stage=_stg, allow_primitive=not (_img_arg or _prev_arg))
+                    res = build_iterative_step(sid, img_rel=_img_arg, prev_glb_rel=_prev_arg, amber=_use_amber, max_tris=_mt, stage=_stg, allow_primitive=not (_img_arg or _prev_arg))
                     img_rel = res['img']
                     extra = f" [GLB {res['triangles']} tris blender={res['blender']} -> {res['glb']}]"
                 except ValueError as _ve:
