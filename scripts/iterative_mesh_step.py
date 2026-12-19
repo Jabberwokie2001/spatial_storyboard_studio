@@ -143,6 +143,9 @@ def _apply_surface_markers(mesh: trimesh.Trimesh, max_count: int = 8) -> trimesh
     out = trimesh.util.concatenate(nodes)
     out.fix_normals()
     return out
+import re as _re_sid
+_SID_RE = _re_sid.compile(r'^[A-Za-z0-9_-]{1,80}$')
+
 def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', smooth_iters: int = 3, grid: int = 48, amber: bool = False, max_tris: int = 12000, passes: int = 3, voxel_size: float = 0.045, remesh: bool = True, stage: str = 'auto') -> dict:
     if not prev_glb_rel and img_rel:
         _stem = pathlib.Path(img_rel.split('?')[0]).stem
@@ -192,6 +195,8 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
     if stage in ('auto', 'zones'):
         mesh = _apply_surface_zones(mesh, amber=amber)
     mesh.fix_normals()
+    if not _SID_RE.match(str(sid)):
+        raise ValueError(f'invalid artifact sid: {sid}')
     glb_rel = f'assets/models/{sid}.glb'
     glb_p = OUT / glb_rel
     mesh.export(glb_p)

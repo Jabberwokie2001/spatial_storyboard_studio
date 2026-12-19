@@ -5,6 +5,7 @@ import base64, contextlib, http.server, json, os, socketserver, sys, time, urlli
 msvcrt = __import__('msvcrt') if os.name == 'nt' else None
 fcntl = None if os.name == 'nt' else __import__('fcntl')
 from pathlib import Path
+APP_ROOT = Path(__file__).resolve().parent.parent
 ROOT = STUDIO_ROOT
 OUT = ROOT / 'out'
 LEDGER = ROOT / 'ledgers' / 'storyboard_state.json'
@@ -148,7 +149,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             img_rel, extra = '', ''
             if any(k in blob for k in ('3d', 'mesh', 'triangle', 'fidelity', 'glb', 'model', 'hull')):
                 import sys as _sys
-                _sdir = str(ROOT / 'scripts')
+                _sdir = str(APP_ROOT / 'scripts')
                 if _sdir not in _sys.path:
                     _sys.path.insert(0, _sdir)
                 import re as _re
@@ -171,18 +172,18 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             return self._json(200, {'ok': True, 'next_node': nxt})
         if self.path == '/api/best_ball':
             import sys as _sys
-            _sys.path.insert(0, str(ROOT / 'scripts'))
+            _sys.path.insert(0, str(APP_ROOT / 'scripts'))
             from best_ball_drafts import run_best_ball
             rep = run_best_ball(str(body.get('glb', '')), img_rel=str(body.get('img', '')), max_tris=int(body.get('max_tris', 10000) or 10000), amber=bool(body.get('amber', False)))
             return self._json(200, {'ok': True, 'cards': rep['promoted'], 'quarantined_count': len(rep['circle3'])})
         if self.path == '/api/draft_winner':
             import sys as _sys
-            _sys.path.insert(0, str(ROOT / 'scripts'))
+            _sys.path.insert(0, str(APP_ROOT / 'scripts'))
             from best_ball_drafts import keep_winner
             return self._json(200, keep_winner(str(body.get('stem', '')), str(body.get('lane', '')), project=str(body.get('project', ''))))
         if self.path == '/api/draft_delete':
             import sys as _sys
-            _sys.path.insert(0, str(ROOT / 'scripts'))
+            _sys.path.insert(0, str(APP_ROOT / 'scripts'))
             from best_ball_drafts import safe_quarantine_draft
             res = safe_quarantine_draft(str(body.get('path', '')), confirm=str(self.headers.get('X-Studio-Confirm', '')))
             return self._json(200 if res.get('ok') else 403, res)
@@ -191,13 +192,15 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             gp = str(body.get('prompt', '')).lower()
             if any(k in gp for k in ('flyer', 'ufo', 'bio', 'npc', 'cryo', 'desert', 'volcanic')):
                 import subprocess as _sp
-                import sys as _sys; _sys.path.insert(0, str(ROOT / 'scripts')); from iterative_mesh_step import _find_blender; _bl = _find_blender() or 'blender'
+                import sys as _sys; _sys.path.insert(0, str(APP_ROOT / 'scripts')); from iterative_mesh_step import _find_blender; _bl = _find_blender() or 'blender'
                 _is_npc = any(k in gp for k in ('npc', 'cryo', 'desert', 'volcanic')) and 'flyer' not in gp
                 _fam = next((k for k in ('cryo', 'desert', 'volcanic') if k in gp), 'cryo') if _is_npc else next((k for k in ('tech', 'ufo', 'bio') if k in gp), 'tech')
                 _sc = str(ROOT / 'scripts' / ('npc_forge.py' if _is_npc else 'flyer_forge.py'))
                 _od = str(ROOT / ('npc_out' if _is_npc else 'flyer_out'))
-                _sp.run([_bl, '--background', '--python', _sc, '--', _fam, '8', str(int(time.time()) % 9999), _od], capture_output=True, timeout=90)
-                return self._json(200, {'ok': True, 'cards': [{'title': f'Forged 8 {_fam} models', 'text': f'Blender 5.3.1 generated 8 {_fam} GLBs via bottom bar prompt.'}]})
+                _proc = _sp.run([_bl, '--background', '--python', _sc, '--', _fam, '8', str(int(time.time()) % 9999), _od], capture_output=True, text=True, timeout=90)
+                if _proc.returncode != 0:
+                    return self._json(500, {'ok': False, 'error': 'blender_generation_failed', 'detail': (_proc.stderr or '')[-240:]})
+                return self._json(200, {'ok': True, 'cards': [{'title': f'Forged 8 {_fam} models', 'text': f'Blender generated 8 {_fam} GLBs via bottom bar prompt.'}]})
             pr = 'Concise architect. Context: ' + str(body.get('context', '')) + ' | Goal: ' + str(body.get('prompt', '')) + ' | Return ONLY a JSON array of 1 to 3 objects with keys title and text (under 240 chars each).'
             out = ask_ollama(md, pr)
             s, e = out.find('['), out.rfind(']')
