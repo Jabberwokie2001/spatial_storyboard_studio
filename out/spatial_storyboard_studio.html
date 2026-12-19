@@ -62,16 +62,23 @@ const x1=a.x+270+4000,y1=a.y+95+4000,x2=b.x+4000,y2=b.y+95+4000,dx=Math.max(60,M
 const p=document.createElementNS('http://www.w3.org/2000/svg', 'path');p.setAttribute('d','M '+x1+' '+y1+' C '+(x1+dx)+' '+y1+', '+(x2-dx)+' '+y2+', '+x2+' '+y2);
 p.setAttribute('stroke','#38bdf8');p.setAttribute('stroke-width','2.2');p.setAttribute('fill','none');p.setAttribute('marker-end','url(#ah)');wires.appendChild(p);});}
 function render(){world.querySelectorAll('.node').forEach(el=>el.remove());state.nodes.forEach(n=>{const d=document.createElement('div');d.className='node'+(n.st==='app'?' app':(n.st==='rej'?' rej':''));d.style.left=n.x+'px';d.style.top=n.y+'px';
-d.innerHTML="<div class='nhdr'><b>"+n.t+"</b><span>::</span></div>"+(n.img?(String(n.img).includes("turntable8_")?"<div class=tt8 data-f=0 style=width:160px;height:140px;margin:4px;background-repeat:no-repeat;background-image:url("+n.img+")></div><button type=button onclick=rotTT(this)>Rot 45</button>":"<img src="+n.img+">"):"")+"<textarea rows='3'>"+n.txt+"</textarea><div class='nbtns'><button class='ok'>Approve</button><button>Cross Out</button><button>Link &rarr;</button><button>Slice 4x2</button><button class='pri'>Agent Step</button><button type=button onclick=runBestBall('"+n.id+"')>Best Ball</button>"+(String(n.img||'').includes('draft_')?"<button type=button onclick=pickWinner('"+n.id+"')>Pick Winner</button>":"")+"<button>Del</button></div>";
-const ta=d.querySelector('textarea');ta.onmousedown=e=>e.stopPropagation();ta.onclick=e=>e.stopPropagation();ta.oninput=()=>{n.txt=ta.value;save();};
-const nb=d.querySelector('.nbtns');nb.onmousedown=e=>e.stopPropagation();nb.onclick=e=>e.stopPropagation();
-const bs=nb.querySelectorAll('button');
-bs[0].onclick=()=>{n.st=n.st==='app'?'':'app';save();render();};
-bs[1].onclick=()=>{n.st=n.st==='rej'?'':'rej';save();render();};
-bs[2].onclick=()=>{if(!connFrom){connFrom=n.id;bs[2].textContent='Target...';}else if(connFrom!==n.id){state.edges.push([connFrom,n.id]);connFrom=null;save();render();}};
-bs[3].onclick=()=>{if(n.img)sliceSheet(n.img,4,2,n.t.slice(0,14));};
-bs[4].onclick=()=>triggerSinglePaneLoop(n);
-const delBtn=Array.from(bs).find(b=>/^(Del|Delete)$/i.test(b.textContent.trim()));if(delBtn)delBtn.onclick=()=>{state.nodes=state.nodes.filter(x=>x.id!==n.id);state.edges=state.edges.filter(e=>e[0]!==n.id&&e[1]!==n.id);save();render();};
+const _rawImg=String(n.img||'').trim();
+const _safeImg=/^(data:image\/(png|webp|jpeg|gif);base64,[A-Za-z0-9+/=]+|(assets|storyboard_exports|circle3_scratch|projects)\/[A-Za-z0-9_./?=&-]+)$/i.test(_rawImg)?_rawImg:'';
+const _hdr=document.createElement('div');_hdr.className='nhdr';const _hb=document.createElement('b');_hb.textContent=String(n.t||'');const _hs=document.createElement('span');_hs.textContent='::';_hdr.append(_hb,_hs);d.appendChild(_hdr);
+if(_safeImg){if(_safeImg.includes('turntable8_')){const _tt=document.createElement('div');_tt.className='tt8';_tt.dataset.f='0';_tt.style.cssText='width:160px;height:140px;margin:4px;background-repeat:no-repeat';_tt.style.backgroundImage='url("'+_safeImg+'")';const _rb=document.createElement('button');_rb.type='button';_rb.textContent='Rot 45';_rb.onclick=()=>rotTT(_rb);d.append(_tt,_rb);}else{const _im=document.createElement('img');_im.src=_safeImg;d.appendChild(_im);}}
+const ta=document.createElement('textarea');ta.rows=3;ta.value=String(n.txt||'');ta.onmousedown=e=>e.stopPropagation();ta.onclick=e=>e.stopPropagation();ta.oninput=()=>{n.txt=ta.value;save();};d.appendChild(ta);
+const nb=document.createElement('div');nb.className='nbtns';nb.onmousedown=e=>e.stopPropagation();nb.onclick=e=>e.stopPropagation();
+const mkBtn=(lbl,act,cls,fn)=>{const bt=document.createElement('button');bt.type='button';bt.dataset.action=act;bt.textContent=lbl;if(cls)bt.className=cls;bt.addEventListener('click',()=>fn(bt));nb.appendChild(bt);};
+mkBtn('Approve','approve','ok',()=>{n.st=n.st==='app'?'':'app';save();render();});
+mkBtn('Cross Out','reject','',()=>{n.st=n.st==='rej'?'':'rej';save();render();});
+mkBtn('Link \u2192','link','',(bt)=>{if(!connFrom){connFrom=n.id;bt.textContent='Target...';}else if(connFrom!==n.id){state.edges.push([connFrom,n.id]);connFrom=null;save();render();}});
+mkBtn('Slice 4x2','slice','',()=>{if(_safeImg)sliceSheet(_safeImg,4,2,String(n.t||'').slice(0,14));});
+mkBtn('Agent Step','agent-step','pri',()=>triggerSinglePaneLoop(n));
+mkBtn('Best Ball','best-ball','',()=>runBestBall(n.id));
+if(_safeImg.includes('draft_'))mkBtn('Pick Winner','pick-winner','',()=>pickWinner(n.id));
+const delBtn=()=>{state.nodes=state.nodes.filter(x=>x.id!==n.id);state.edges=state.edges.filter(e=>e[0]!==n.id&&e[1]!==n.id);save();render();};
+mkBtn('Del','delete','',delBtn);
+d.appendChild(nb);
 d.onclick=()=>{if(connMode){if(!connFrom){connFrom=n.id;document.getElementById('connBtn').textContent='Click Target Card...';}else if(connFrom!==n.id){state.edges.push([connFrom,n.id]);connFrom=null;connMode=false;document.getElementById('connBtn').textContent='Connect Arrow: OFF';document.getElementById('connBtn').classList.remove('on');save();render();}}};
 const hdr=d.querySelector('.nhdr');hdr.onmousedown=e=>{e.stopPropagation();let sx=e.clientX,sy=e.clientY,ox=n.x,oy=n.y;const mm=ev=>{n.x=Math.round(ox+(ev.clientX-sx)/cam.z);n.y=Math.round(oy+(ev.clientY-sy)/cam.z);d.style.left=n.x+'px';d.style.top=n.y+'px';drawWires();};const mu=()=>{removeEventListener('mousemove',mm);removeEventListener('mouseup',mu);save();};addEventListener('mousemove',mm);addEventListener('mouseup',mu);};
 world.appendChild(d);});drawWires();}
