@@ -1,5 +1,3 @@
-import os as _os, pathlib as _pl
-STUDIO_ROOT = _pl.Path(_os.environ.get('STUDIO_ROOT', str(_pl.Path(__file__).resolve().parent.parent)))
 """
 flyer_forge.py - procedural low-poly NPC flyer generator for Blender 3.6 / 4.x
 
