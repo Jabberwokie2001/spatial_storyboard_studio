@@ -2,7 +2,7 @@ import os as _os, pathlib as _pl
 STUDIO_ROOT = _pl.Path(_os.environ.get('STUDIO_ROOT', str(_pl.Path(__file__).resolve().parent.parent)))
 import argparse, datetime, json, pathlib, re
 
-PROJECTS = pathlib.Path(str(STUDIO_ROOT / 'out\\projects'))
+PROJECTS = pathlib.Path(str(STUDIO_ROOT / 'out', 'projects'))
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 def manage_project(name: str, action: str, milestone: str = '') -> dict:

@@ -1,9 +1,11 @@
 import os as _os, pathlib as _pl
 STUDIO_ROOT = _pl.Path(_os.environ.get('STUDIO_ROOT', str(_pl.Path(__file__).resolve().parent.parent)))
 import pathlib
-import base64, contextlib, http.server, json, msvcrt, os, socketserver, time, urllib.parse, urllib.request
+import base64, contextlib, http.server, json, os, socketserver, sys, time, urllib.parse, urllib.request
+msvcrt = __import__('msvcrt') if os.name == 'nt' else None
+fcntl = None if os.name == 'nt' else __import__('fcntl')
 from pathlib import Path
-ROOT = Path(r'.')
+ROOT = STUDIO_ROOT
 OUT = ROOT / 'out'
 LEDGER = ROOT / 'ledgers' / 'storyboard_state.json'
 LOCK_F = ROOT / 'ledgers' / 'storyboard_state.lock'
@@ -11,11 +13,17 @@ LOCK_F = ROOT / 'ledgers' / 'storyboard_state.lock'
 def db_lock():
     LOCK_F.parent.mkdir(parents=True, exist_ok=True)
     with open(LOCK_F, 'a+b') as fh:
-        msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+        if msvcrt:
+            msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+        elif fcntl:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
         try: yield
         finally:
             fh.seek(0)
-            msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+            if msvcrt:
+                msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+            elif fcntl:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
 TOOL_REGISTRY = [
     {'verb': 'COMPILE', 'noun': 'MESH_HIGHPOLY', 'params': ['variant=A|B', 'palette=Ottawa Limestone|Amber Beacon'], 'out': 'storyboard_exports/<id>.glb + _iso.png'},
     {'verb': 'SLICE', 'noun': 'SHEET_GRID', 'params': ['cols=4', 'rows=2'], 'out': 'assets/slices/<id>.webp'},
@@ -47,7 +55,7 @@ def _jit_context(prompt_txt):
             scored.append((hits, json.dumps(item)[:180]))
     scored.sort(key=lambda x: x[0], reverse=True)
     picked = [s[1] for s in scored[:2]]
-    ldg_p = pathlib.Path(str(STUDIO_ROOT / 'ledgers\\logic_structure_ledger.json'))
+    ldg_p = pathlib.Path(str(STUDIO_ROOT / 'ledgers', 'logic_structure_ledger.json'))
     hubs = {}
     if ldg_p.exists():
         try:
@@ -109,7 +117,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     'scale': float(it.get('scale', 1.6)),
                     'color': str(it.get('color', '#facc15')),
                 })
-            out_p = pathlib.Path(str(STUDIO_ROOT / 'ledgers\\sky_mmo_scene_placements.json'))
+            out_p = pathlib.Path(str(STUDIO_ROOT / 'ledgers', 'sky_mmo_scene_placements.json'))
             out_p.write_text(json.dumps(items, indent=2) + '\n', encoding='utf-8')
             return self._json(200, {'ok': True, 'count': len(items), 'path': str(out_p)})
         if self.path == '/api/state':
@@ -176,7 +184,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             gp = str(body.get('prompt', '')).lower()
             if any(k in gp for k in ('flyer', 'ufo', 'bio', 'npc', 'cryo', 'desert', 'volcanic')):
                 import subprocess as _sp
-                _bl = r'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
+                import sys as _sys; _sys.path.insert(0, str(ROOT / 'scripts')); from iterative_mesh_step import _find_blender; _bl = _find_blender() or 'blender'
                 _is_npc = any(k in gp for k in ('npc', 'cryo', 'desert', 'volcanic')) and 'flyer' not in gp
                 _fam = next((k for k in ('cryo', 'desert', 'volcanic') if k in gp), 'cryo') if _is_npc else next((k for k in ('tech', 'ufo', 'bio') if k in gp), 'tech')
                 _sc = str(ROOT / 'scripts' / ('npc_forge.py' if _is_npc else 'flyer_forge.py'))

@@ -139,7 +139,7 @@ def keep_winner(stem: str, winner_lane: str, project: str = '') -> dict:
         for fp in list(folder.iterdir()):
             if not fp.is_file() or not _DRAFT_RE.match(fp.name):
                 continue
-            if fp.name.startswith(prefix) and not fp.name.startswith(keep_tag):
+            if fp.name.startswith(prefix) and not (fp.name.startswith(keep_tag + '_') or fp.name.startswith(keep_tag + '.')):
                 _TRASH.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(fp), str(_TRASH / fp.name))
                 moved.append(fp.name)
