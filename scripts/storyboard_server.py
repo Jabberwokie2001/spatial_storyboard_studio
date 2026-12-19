@@ -104,6 +104,13 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             return self._json(200, {'slices': files})
         return super().do_GET()
     def do_POST(self):
+        try:
+            return self._do_POST_inner()
+        except Exception as _exc:
+            import traceback as _tb
+            return self._json(500, {'ok': False, 'error': f'{type(_exc).__name__}: {_exc}', 'trace': _tb.format_exc()[-240:]})
+
+    def _do_POST_inner(self):
         n = int(self.headers.get('Content-Length', '0'))
         body = json.loads(self.rfile.read(n).decode('utf-8')) if n else {}
         if self.path == '/api/placements':
@@ -156,10 +163,16 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 from iterative_mesh_step import build_iterative_step
                 _pm = _re.search(r'(assets/models/[A-Za-z0-9_.-]+\.glb)', notes_s)
                 _mt = max(1500, min(40000, int(body.get('max_tris', 12000) or 12000)))
-                _stg = 'zones' if any(w in blob for w in ('crevice', 'paint', 'zone', 'color', 'contrast', 'ao', 'shade')) else ('attachments' if any(w in blob for w in ('top', 'detail', 'fin', 'attach', 'socket', 'greeble', 'marker')) else ('cleanup' if any(w in blob for w in ('clean', 'island', 'float', 'weld', 'bridge', 'lint')) else 'auto'))
-                res = build_iterative_step(sid, img_rel=str(nd.get('img', '')), prev_glb_rel=(_pm.group(1) if _pm else ''), amber=('amber' in blob), max_tris=_mt, stage=_stg)
-                img_rel = res['img']
-                extra = f" [GLB {res['triangles']} tris blender={res['blender']} -> {res['glb']}]"
+                _stg = 'cleanup' if any(w in blob for w in ('clean', 'island', 'float', 'weld', 'bridge', 'lint', 'solid')) else ('zones' if any(w in blob for w in ('crevice', 'paint', 'zone', 'color', 'contrast', 'ao', 'shade')) else ('attachments' if any(w in blob for w in ('top', 'detail', 'fin', 'attach', 'socket', 'greeble', 'marker')) else 'auto'))
+                _raw_img = str(nd.get('img', '') or '')
+                _img_arg = '' if _raw_img.startswith('data:') else _raw_img
+                _prev_arg = _pm.group(1) if _pm else ''
+                try:
+                    res = build_iterative_step(sid, img_rel=_img_arg, prev_glb_rel=_prev_arg, amber=('amber' in blob), max_tris=_mt, stage=_stg, allow_primitive=not (_img_arg or _prev_arg))
+                    img_rel = res['img']
+                    extra = f" [GLB {res['triangles']} tris blender={res['blender']} -> {res['glb']}]"
+                except ValueError as _ve:
+                    return self._json(400, {'ok': False, 'error': str(_ve)})
             pr = 'Propose ONE concrete NEXT engineering step (do NOT repeat input text). Card: ' + title_s + ' | Notes: ' + notes_s + ' | Return ONLY JSON {"title":"...","text":"..."} (under 200 chars).'
             out = ask_ollama(md, pr)
             s, e = out.find('{'), out.rfind('}')

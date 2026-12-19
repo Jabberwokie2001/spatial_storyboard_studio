@@ -46,11 +46,11 @@ def _safe_input_rel(rel: str) -> str:
         raise ValueError(f'input escaped OUT: {rel}')
     return str(fp.relative_to(OUT.resolve())).replace('\\', '/')
 def run_best_ball(glb_rel: str, img_rel: str = '', max_tris: int = 10000, amber: bool = False, project: str = '') -> dict:
+    pdir = None
     if project:
-        if not _re.match(r'^[A-Za-z0-9_-]+$', project):
-            return {'ok': False, 'error': 'invalid_project'}
-        if _is_project_readonly((PROJECTS / project).resolve()):
-            return {'ok': False, 'error': 'project_readonly'}
+        pdir, err = _resolve_project_dir(project)
+        if err:
+            return {'ok': False, 'error': err}
     glb_rel = _safe_input_rel(glb_rel)
     img_rel = _safe_input_rel(img_rel)
     stem = pathlib.Path(glb_rel).stem
@@ -82,15 +82,20 @@ def run_best_ball(glb_rel: str, img_rel: str = '', max_tris: int = 10000, amber:
                         entry[key] = f'projects/{project}/models/{dst.name}'
             promoted.append(entry)
         else:
+            c3_dir = (pdir / 'circle3_scratch') if pdir else CIRCLE3
+            c3_dir.mkdir(parents=True, exist_ok=True)
+            rel_prefix = f'projects/{project}/circle3_scratch' if pdir else 'circle3_scratch'
             for key in ('glb', 'img'):
                 fp = OUT / entry[key]
                 if fp.is_file():
-                    dst = CIRCLE3 / fp.name
+                    dst = c3_dir / fp.name
                     shutil.move(str(fp), str(dst))
-                    entry[key] = f'circle3_scratch/{dst.name}'
+                    entry[key] = f'{rel_prefix}/{dst.name}'
             circle3.append(entry)
-    report = {'source': glb_rel, 'promoted': promoted, 'circle3': circle3}
-    (CIRCLE3 / f'report_{stem}.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+    report = {'source': glb_rel, 'project': project, 'promoted': promoted, 'circle3': circle3}
+    rep_dir = (pdir / 'circle3_scratch') if pdir else CIRCLE3
+    rep_dir.mkdir(parents=True, exist_ok=True)
+    (rep_dir / f'report_{stem}.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     print('BEST_BALL_REPORT:', json.dumps(report))
     return report
 
@@ -105,6 +110,27 @@ _TRASH = CIRCLE3 / 'trash'
 _ALLOWED_DIRS = (OUT / 'assets' / 'models', OUT / 'storyboard_exports', CIRCLE3)
 
 PROJECTS = OUT / 'projects'
+
+def _resolve_project_dir(project: str):
+    if not _re.match(r'^[A-Za-z0-9_-]+$', project):
+        return None, 'invalid_project'
+    raw = PROJECTS / project
+    if raw.is_symlink():
+        return None, 'project_symlink_rejected'
+    proj_base = PROJECTS.resolve()
+    pdir = raw.resolve()
+    if not pdir.is_relative_to(proj_base) or pdir == proj_base:
+        return None, 'project_outside_root'
+    if _is_project_readonly(pdir):
+        return None, 'project_readonly'
+    return pdir, ''
+
+def _validated_trash_dir(ns: str):
+    t_dir = (_TRASH / ns).resolve()
+    if not t_dir.is_relative_to(OUT.resolve()):
+        return None
+    t_dir.mkdir(parents=True, exist_ok=True)
+    return t_dir
 
 def _project_root_for(fp: pathlib.Path):
     proj_base = PROJECTS.resolve()
@@ -150,12 +176,11 @@ def safe_quarantine_draft(rel_path: str, confirm: str = '') -> dict:
     return {'ok': True, 'moved_to': f'circle3_scratch/trash/{_ns}/{dst.name}'}
 
 def keep_winner(stem: str, winner_lane: str, project: str = '') -> dict:
+    pdir = None
     if project:
-        if not _re.match(r'^[A-Za-z0-9_-]+$', project):
-            return {'ok': False, 'error': 'invalid_project'}
-        pdir = (PROJECTS / project).resolve()
-        if _is_project_readonly(pdir):
-            return {'ok': False, 'error': 'project_readonly'}
+        pdir, err = _resolve_project_dir(project)
+        if err:
+            return {'ok': False, 'error': err}
     if not _re.match(r'^[A-Za-z0-9_-]+$', stem):
         return {'ok': False, 'error': 'invalid_stem'}
     if not _re.match(r'^[A-Za-z0-9-]+$', winner_lane):
@@ -174,10 +199,11 @@ def keep_winner(stem: str, winner_lane: str, project: str = '') -> dict:
             if not m:
                 continue
             (winners if m.group(1) == winner_lane else losers).append(fp)
-    if not winners:
-        return {'ok': False, 'error': 'winner_not_found', 'kept': keep_tag}
-    trash_dir = _TRASH / (project or 'global')
-    trash_dir.mkdir(parents=True, exist_ok=True)
+    if not any(w.suffix.lower() == '.glb' for w in winners):
+        return {'ok': False, 'error': 'winner_glb_missing', 'kept': keep_tag}
+    trash_dir = _validated_trash_dir(project or 'global')
+    if trash_dir is None:
+        return {'ok': False, 'error': 'trash_outside_out'}
     moved = []
     for fp in losers:
         shutil.move(str(fp), str(trash_dir / fp.name))

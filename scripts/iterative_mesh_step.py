@@ -158,7 +158,7 @@ def _safe_out_path(rel: str):
         raise ValueError(f'input_path_outside_out:{raw[:40]}')
     return cand
 
-def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', smooth_iters: int = 3, grid: int = 48, amber: bool = False, max_tris: int = 12000, passes: int = 3, voxel_size: float = 0.045, remesh: bool = True, stage: str = 'auto') -> dict:
+def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', smooth_iters: int = 3, grid: int = 48, amber: bool = False, max_tris: int = 12000, passes: int = 3, voxel_size: float = 0.045, remesh: bool = True, stage: str = 'auto', allow_primitive: bool = False) -> dict:
     if not prev_glb_rel and img_rel:
         _stem = pathlib.Path(img_rel.split('?')[0]).stem
         for _pref in ('turntable8_', 'card_'):
@@ -169,6 +169,8 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
                 break
     prev_p = _safe_out_path(prev_glb_rel)
     src_p = _safe_out_path(img_rel)
+    if not allow_primitive and not ((prev_p and prev_p.is_file()) or (src_p and src_p.is_file())):
+        raise ValueError('missing_source_input')
     if prev_p and prev_p.is_file():
         loaded = trimesh.load(prev_p, force='mesh')
         mesh = loaded if isinstance(loaded, trimesh.Trimesh) else trimesh.util.concatenate(loaded.dump())
