@@ -158,7 +158,7 @@ def _safe_out_path(rel: str):
         raise ValueError(f'input_path_outside_out:{raw[:40]}')
     return cand
 
-def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', smooth_iters: int = 3, grid: int = 48, amber: bool = False, max_tris: int = 12000, passes: int = 3, voxel_size: float = 0.045, remesh: bool = True, stage: str = 'auto', allow_primitive: bool = False) -> dict:
+def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', smooth_iters: int = 3, grid: int = 48, amber: bool = False, max_tris: int = 12000, passes: int = 3, voxel_size: float = 0.024, remesh: bool = True, stage: str = 'auto', allow_primitive: bool = False) -> dict:
     if not prev_glb_rel and img_rel:
         _stem = pathlib.Path(img_rel.split('?')[0]).stem
         for _pref in ('turntable8_', 'card_'):
@@ -186,6 +186,10 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
         dist = np.linalg.norm(rgb - bg, axis=2) / 1.732
         fg = np.clip((dist - 0.09) / 0.45, 0.0, 1.0) * (0.45 + 0.55 * lum)
         mask = np.where(alpha < 0.98, alpha, fg)
+        mask = 0.65 * mask + 0.35 * mask[:, ::-1]
+        from scipy.ndimage import distance_transform_edt
+        edt = distance_transform_edt(mask >= 0.08).astype(np.float32)
+        edt = edt / max(float(edt.max()), 1.0)
         step = 2.0 / grid
         boxes = []
         for gy in range(grid):
@@ -193,7 +197,8 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
                 m = float(mask[gy, gx])
                 if m < 0.08:
                     continue
-                b = trimesh.creation.box(extents=(step * 1.05, step * 1.05, max(0.08, m * 0.65)))
+                depth = max(0.08, (0.35 * m + 0.65 * float(edt[gy, gx])) * 0.95)
+                b = trimesh.creation.box(extents=(step * 1.05, step * 1.05, depth))
                 b.apply_translation(((gx - grid * 0.5) * step, (grid * 0.5 - gy) * step, 0.0))
                 boxes.append(b)
         mesh = trimesh.util.concatenate(boxes) if boxes else trimesh.creation.icosphere(subdivisions=2)
@@ -227,7 +232,7 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
         f'        for _pi in range(max(1, min(6, int(passes)))):\n'
         f'            if _pi == 0 and {bool(remesh) and not (bool(prev_glb_rel) and pathlib.Path(prev_glb_rel).stem.startswith(("FLY_", "NPC_")))}:\n'
         '                _m = o.modifiers.new("Remesh", "REMESH")\n'
-        f'                _m.mode = "VOXEL"; _m.voxel_size = {max(0.014, min(0.09, float(voxel_size))):.4f}; _m.use_smooth_shade = True\n'
+        f'                _m.mode = "VOXEL"; _m.voxel_size = {max(0.010, min(0.09, float(voxel_size))):.4f}; _m.use_smooth_shade = True\n'
         '            elif _pi % 2 == 1:\n'
         '                _m = o.modifiers.new("Smooth", "CORRECTIVE_SMOOTH")\n'
         '                _m.iterations = 4; _m.factor = 0.5\n'
@@ -256,7 +261,9 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
     return {'glb': glb_rel, 'img': img_out_rel, 'triangles': int(len(mesh.faces)), 'verts': int(len(mesh.vertices)), 'components': int(_comps), 'area': _area, 'blender': used_blender}
 
 def bake_8dir_strip(glb_rel: str, out_name: str = '', amber: bool = False) -> str:
-    glb_p = OUT / glb_rel
+    glb_p = _safe_out_path(glb_rel)
+    if glb_p is None or not glb_p.is_file():
+        raise ValueError('missing_source_input')
     loaded = trimesh.load(glb_p, force='mesh')
     mesh = loaded if isinstance(loaded, trimesh.Trimesh) else trimesh.util.concatenate(loaded.dump())
     vs0 = np.asarray(mesh.vertices, dtype=np.float64)
