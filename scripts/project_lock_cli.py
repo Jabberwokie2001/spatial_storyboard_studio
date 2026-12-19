@@ -14,8 +14,6 @@ def manage_project(name: str, action: str, milestone: str = '') -> dict:
     pdir = raw_p.resolve()
     if pdir.parent != PROJECTS.resolve():
         raise ValueError("project path escaped out/projects")
-    for sub in ("models", "exports", "circle3_scratch"):
-        (pdir / sub).mkdir(parents=True, exist_ok=True)
     lock_p = pdir / "project_lock.json"
     cur = json.loads(lock_p.read_text('utf-8-sig')) if lock_p.is_file() else {}
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -39,6 +37,8 @@ def manage_project(name: str, action: str, milestone: str = '') -> dict:
     else:
         data = cur or {'project': name, 'readonly': False}
     if action in ("init", "seal"):
+        for sub in ("models", "exports", "circle3_scratch"):
+            (pdir / sub).mkdir(parents=True, exist_ok=True)
         lock_p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     print("PROJECT_LOCK:", json.dumps(data))
     return data

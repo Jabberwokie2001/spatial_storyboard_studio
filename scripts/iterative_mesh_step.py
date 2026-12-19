@@ -146,6 +146,18 @@ def _apply_surface_markers(mesh: trimesh.Trimesh, max_count: int = 8) -> trimesh
 import re as _re_sid
 _SID_RE = _re_sid.compile(r'^[A-Za-z0-9_-]{1,80}$')
 
+def _safe_out_path(rel: str):
+    if not rel:
+        return None
+    raw = str(rel).split('?', 1)[0].strip().replace('\\', '/')
+    if not raw or raw.startswith(('data:', '/')) or ':' in raw:
+        raise ValueError(f'unsafe_input_path:{raw[:40]}')
+    out_root = OUT.resolve()
+    cand = (out_root / raw).resolve()
+    if not cand.is_relative_to(out_root):
+        raise ValueError(f'input_path_outside_out:{raw[:40]}')
+    return cand
+
 def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', smooth_iters: int = 3, grid: int = 48, amber: bool = False, max_tris: int = 12000, passes: int = 3, voxel_size: float = 0.045, remesh: bool = True, stage: str = 'auto') -> dict:
     if not prev_glb_rel and img_rel:
         _stem = pathlib.Path(img_rel.split('?')[0]).stem
@@ -155,8 +167,8 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
                 if _cand.is_file():
                     prev_glb_rel = 'assets/models/' + _cand.name
                 break
-    prev_p = (OUT / prev_glb_rel) if prev_glb_rel else None
-    src_p = (OUT / img_rel.split('?')[0]) if img_rel else None
+    prev_p = _safe_out_path(prev_glb_rel)
+    src_p = _safe_out_path(img_rel)
     if prev_p and prev_p.is_file():
         loaded = trimesh.load(prev_p, force='mesh')
         mesh = loaded if isinstance(loaded, trimesh.Trimesh) else trimesh.util.concatenate(loaded.dump())
