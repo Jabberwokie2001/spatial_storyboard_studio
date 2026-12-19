@@ -119,7 +119,7 @@ def _is_project_readonly(project_dir) -> bool:
         return False
     lock_p = pathlib.Path(project_dir) / 'project_lock.json'
     if not lock_p.is_file():
-        return False
+        return True
     try:
         return bool(json.loads(lock_p.read_text('utf-8-sig')).get('readonly') is True)
     except Exception:
@@ -132,16 +132,22 @@ def safe_quarantine_draft(rel_path: str, confirm: str = '') -> dict:
         return {'ok': False, 'error': 'project_readonly'}
     if not _DRAFT_RE.match(fp.name):
         return {'ok': False, 'error': 'not_a_draft_artifact'}
+    _out_root = OUT.resolve()
     _proj_dir = _project_root_for(fp)
     _proj_allowed = tuple((_proj_dir / sub).resolve() for sub in ('models', 'exports', 'circle3_scratch')) if _proj_dir else ()
-    if fp.parent not in tuple(d.resolve() for d in _ALLOWED_DIRS) + _proj_allowed:
+    _trusted = tuple(d.resolve() for d in _ALLOWED_DIRS + _proj_allowed if d.resolve().is_relative_to(_out_root))
+    if fp.parent not in _trusted:
         return {'ok': False, 'error': 'outside_allowed_dir'}
     if not fp.is_file():
         return {'ok': False, 'error': 'not_found'}
-    _TRASH.mkdir(parents=True, exist_ok=True)
-    dst = _TRASH / fp.name
+    _ns = _proj_dir.name if _proj_dir else 'global'
+    _trash_ns = (_TRASH / _ns).resolve()
+    if not _trash_ns.is_relative_to(_out_root):
+        return {'ok': False, 'error': 'trash_outside_out'}
+    _trash_ns.mkdir(parents=True, exist_ok=True)
+    dst = _trash_ns / fp.name
     shutil.move(str(fp), str(dst))
-    return {'ok': True, 'moved_to': f'circle3_scratch/trash/{dst.name}'}
+    return {'ok': True, 'moved_to': f'circle3_scratch/trash/{_ns}/{dst.name}'}
 
 def keep_winner(stem: str, winner_lane: str, project: str = '') -> dict:
     if project:
