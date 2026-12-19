@@ -174,7 +174,9 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             import sys as _sys
             _sys.path.insert(0, str(APP_ROOT / 'scripts'))
             from best_ball_drafts import run_best_ball
-            rep = run_best_ball(str(body.get('glb', '')), img_rel=str(body.get('img', '')), max_tris=int(body.get('max_tris', 10000) or 10000), amber=bool(body.get('amber', False)))
+            rep = run_best_ball(str(body.get('glb', '')), img_rel=str(body.get('img', '')), max_tris=int(body.get('max_tris', 10000) or 10000), amber=bool(body.get('amber', False)), project=str(body.get('project', '')))
+            if rep.get('ok') is False:
+                return self._json(403, rep)
             return self._json(200, {'ok': True, 'cards': rep['promoted'], 'quarantined_count': len(rep['circle3'])})
         if self.path == '/api/draft_winner':
             import sys as _sys

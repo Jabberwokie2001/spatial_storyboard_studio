@@ -45,7 +45,12 @@ def _safe_input_rel(rel: str) -> str:
     if OUT.resolve() not in fp.parents:
         raise ValueError(f'input escaped OUT: {rel}')
     return str(fp.relative_to(OUT.resolve())).replace('\\', '/')
-def run_best_ball(glb_rel: str, img_rel: str = '', max_tris: int = 10000, amber: bool = False) -> dict:
+def run_best_ball(glb_rel: str, img_rel: str = '', max_tris: int = 10000, amber: bool = False, project: str = '') -> dict:
+    if project:
+        if not _re.match(r'^[A-Za-z0-9_-]+$', project):
+            return {'ok': False, 'error': 'invalid_project'}
+        if _is_project_readonly((PROJECTS / project).resolve()):
+            return {'ok': False, 'error': 'project_readonly'}
     glb_rel = _safe_input_rel(glb_rel)
     img_rel = _safe_input_rel(img_rel)
     stem = pathlib.Path(glb_rel).stem
@@ -66,6 +71,15 @@ def run_best_ball(glb_rel: str, img_rel: str = '', max_tris: int = 10000, amber:
         ok, reason = _quality_gate(res['glb'], max_tris)
         entry = {'lane': lane, 't': f'{stem} [{lane}]', 'glb': res['glb'], 'img': res['img'], 'tris': res['triangles'], 'gate': reason}
         if ok:
+            if project:
+                p_models = PROJECTS / project / 'models'
+                p_models.mkdir(parents=True, exist_ok=True)
+                for key in ('glb', 'img'):
+                    fp = OUT / entry[key]
+                    if fp.is_file():
+                        dst = p_models / fp.name
+                        shutil.move(str(fp), str(dst))
+                        entry[key] = f'projects/{project}/models/{dst.name}'
             promoted.append(entry)
         else:
             for key in ('glb', 'img'):
@@ -138,18 +152,28 @@ def keep_winner(stem: str, winner_lane: str, project: str = '') -> dict:
             return {'ok': False, 'error': 'project_readonly'}
     if not _re.match(r'^[A-Za-z0-9_-]+$', stem):
         return {'ok': False, 'error': 'invalid_stem'}
-    prefix = f'draft_{stem}_'
+    if not _re.match(r'^[A-Za-z0-9-]+$', winner_lane):
+        return {'ok': False, 'error': 'invalid_lane'}
     keep_tag = f'draft_{stem}_{winner_lane}'
-    moved = []
+    cand_re = _re.compile(rf'^draft_{_re.escape(stem)}_([A-Za-z0-9-]+)(?:_iso)?\.(?:glb|png)$')
     _scan_dirs = tuple((PROJECTS / project / sub) for sub in ('models', 'exports', 'circle3_scratch')) if project else _ALLOWED_DIRS
+    winners, losers = [], []
     for folder in _scan_dirs:
         if not folder.exists():
             continue
         for fp in list(folder.iterdir()):
             if not fp.is_file() or not _DRAFT_RE.match(fp.name):
                 continue
-            if fp.name.startswith(prefix) and fp.name not in (keep_tag + '.glb', keep_tag + '_iso.png', keep_tag + '.png'):
-                _TRASH.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(fp), str(_TRASH / fp.name))
-                moved.append(fp.name)
+            m = cand_re.match(fp.name)
+            if not m:
+                continue
+            (winners if m.group(1) == winner_lane else losers).append(fp)
+    if not winners:
+        return {'ok': False, 'error': 'winner_not_found', 'kept': keep_tag}
+    trash_dir = _TRASH / (project or 'global')
+    trash_dir.mkdir(parents=True, exist_ok=True)
+    moved = []
+    for fp in losers:
+        shutil.move(str(fp), str(trash_dir / fp.name))
+        moved.append(fp.name)
     return {'ok': True, 'kept': keep_tag, 'moved_count': len(moved), 'moved': moved}
