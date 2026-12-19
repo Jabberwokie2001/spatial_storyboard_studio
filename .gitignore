@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.blend
+*.blend1
+out/assets/
+out/storyboard_exports/
+flyer_out/
+npc_out/
+ledgers/
+.env

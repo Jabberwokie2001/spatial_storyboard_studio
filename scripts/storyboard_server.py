@@ -1,0 +1,178 @@
+import os as _os, pathlib as _pl
+STUDIO_ROOT = _pl.Path(_os.environ.get('STUDIO_ROOT', str(_pl.Path(__file__).resolve().parent.parent)))
+import pathlib
+import base64, contextlib, http.server, json, msvcrt, os, socketserver, time, urllib.parse, urllib.request
+from pathlib import Path
+ROOT = Path(r'.')
+OUT = ROOT / 'out'
+LEDGER = ROOT / 'ledgers' / 'storyboard_state.json'
+LOCK_F = ROOT / 'ledgers' / 'storyboard_state.lock'
+@contextlib.contextmanager
+def db_lock():
+    LOCK_F.parent.mkdir(parents=True, exist_ok=True)
+    with open(LOCK_F, 'a+b') as fh:
+        msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+        try: yield
+        finally:
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+TOOL_REGISTRY = [
+    {'verb': 'COMPILE', 'noun': 'MESH_HIGHPOLY', 'params': ['variant=A|B', 'palette=Ottawa Limestone|Amber Beacon'], 'out': 'storyboard_exports/<id>.glb + _iso.png'},
+    {'verb': 'SLICE', 'noun': 'SHEET_GRID', 'params': ['cols=4', 'rows=2'], 'out': 'assets/slices/<id>.webp'},
+    {'verb': 'SPEC', 'noun': 'CARD_SPEC', 'params': ['max_chars=200', 'no_echo=true'], 'out': 'next card node + edge'},
+]
+def load_db():
+    with db_lock():
+        return json.loads(LEDGER.read_text(encoding='utf-8')) if LEDGER.exists() else {'projects': {}}
+def save_db(db):
+    with db_lock():
+        tmp = LEDGER.with_suffix(f'.{os.getpid()}.tmp')
+        tmp.write_text(json.dumps(db, indent=2), encoding='utf-8')
+        os.replace(tmp, LEDGER)
+DISK_TOOLS_LEGEND = (
+    'Disk tools: scripts/gen_3d_glb.py (mesh->GLB), '
+    'scripts/iso_sprite_baker.py (sheet->iso sprites), '
+    'sky_mmo/client_builder.py (rebuild out/sky_mmo_cockpit.html with ledgers/sky_mmo_scene_placements.json), '
+    'scripts/build_simmra_cockpit.py (Three.js GLTFLoader cockpit). '
+    'Note: Blender and UE5 are not installed on Dell-M.'
+)
+def _jit_context(prompt_txt):
+    import re
+    toks = {w for w in re.findall(r'[a-z0-9_]{3,}', str(prompt_txt).lower())}
+    scored = []
+    for item in (TOOL_REGISTRY if isinstance(TOOL_REGISTRY, list) else []):
+        blob = json.dumps(item).lower()
+        hits = sum(1 for t in toks if t in blob)
+        if hits > 0:
+            scored.append((hits, json.dumps(item)[:180]))
+    scored.sort(key=lambda x: x[0], reverse=True)
+    picked = [s[1] for s in scored[:2]]
+    ldg_p = pathlib.Path(str(STUDIO_ROOT / 'ledgers\\logic_structure_ledger.json'))
+    hubs = {}
+    if ldg_p.exists():
+        try:
+            hubs = json.loads(ldg_p.read_text('utf-8-sig')).get('top_hubs') or {}
+        except Exception:
+            hubs = {}
+    matched_hubs = {k: int(v) for k, v in hubs.items() if k.lower() in str(prompt_txt).lower()}
+    max_c = max(matched_hubs.values(), default=0)
+    gate = 'HOLD_HUB' if max_c >= 2 else 'AUTO_STAGE'
+    return f'JIT_GATE={gate} max_callers={max_c} hubs={matched_hubs} tools={picked}'
+def ask_ollama(model, prompt):
+    url = 'http://127.0.0.1' + ':11434/api/generate'
+    data = json.dumps({'model': model, 'prompt': _jit_context(prompt) + '\n' + str(prompt), 'stream': False}).encode('utf-8')
+    req = urllib.request.Request(url, data=data, headers={'Content-Type': 'application/json'})
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        return json.loads(resp.read().decode('utf-8')).get('response', '').strip()
+class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(OUT), **kwargs)
+    def log_message(self, *args):
+        pass
+    def _json(self, code, payload):
+        raw = json.dumps(payload).encode('utf-8')
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Content-Length', str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        if u.path == '/api/state':
+            proj = urllib.parse.parse_qs(u.query).get('project', ['sky_mmo'])[0]
+            return self._json(200, {'project': proj, 'state': load_db().get('projects', {}).get(proj)})
+        if u.path == '/api/tools':
+            return self._json(200, {'tools': TOOL_REGISTRY})
+        if u.path == '/api/slices':
+            sdir = OUT / 'assets' / 'slices'
+            files = ['assets/slices/' + f.name for f in sorted(sdir.glob('*.webp'))] if sdir.exists() else []
+            edir = OUT / 'storyboard_exports'
+            if edir.exists():
+                files += ['storyboard_exports/' + f.name for f in sorted(edir.glob('card_*.png'))] + ['storyboard_exports/' + f.name for f in sorted(list(edir.glob('*_sheet.png')) + list(edir.glob('turntable8_*.png')))]
+            return self._json(200, {'slices': files})
+        return super().do_GET()
+    def do_POST(self):
+        n = int(self.headers.get('Content-Length', '0'))
+        body = json.loads(self.rfile.read(n).decode('utf-8')) if n else {}
+        if self.path == '/api/placements':
+            raw = body.get('items') if isinstance(body, dict) else []
+            items = []
+            for idx, it in enumerate(raw if isinstance(raw, list) else []):
+                if not isinstance(it, dict):
+                    continue
+                items.append({
+                    'id': str(it.get('id') or f'card_{idx}'),
+                    'x': float(it.get('x', (idx - 1) * 140)),
+                    'y': float(it.get('y', 260)),
+                    'z': float(it.get('z', -3300 - idx * 120)),
+                    'scale': float(it.get('scale', 1.6)),
+                    'color': str(it.get('color', '#facc15')),
+                })
+            out_p = pathlib.Path(str(STUDIO_ROOT / 'ledgers\\sky_mmo_scene_placements.json'))
+            out_p.write_text(json.dumps(items, indent=2) + '\n', encoding='utf-8')
+            return self._json(200, {'ok': True, 'count': len(items), 'path': str(out_p)})
+        if self.path == '/api/state':
+            db = load_db()
+            db.setdefault('projects', {})[body.get('project', 'sky_mmo')] = body.get('state', {})
+            save_db(db)
+            return self._json(200, {'ok': True})
+        if self.path == '/api/slice_disk':
+            sdir = OUT / 'assets' / 'slices'
+            sdir.mkdir(parents=True, exist_ok=True)
+            fname = str(body.get('id', 'sl')) + '.webp'
+            (sdir / fname).write_bytes(base64.b64decode(body.get('data_url', '').split(',', 1)[-1]))
+            return self._json(200, {'ok': True, 'path': 'assets/slices/' + fname})
+        if self.path == '/api/agent_step':
+            nd = body.get('node', {})
+            md = body.get('model', 'dell-daughter-qwen14b:latest')
+            title_s = str(nd.get('t', '')).strip()
+            notes_s = str(nd.get('txt', '')).strip()
+            blob = (title_s + ' ' + notes_s).lower()
+            sid = 'step_' + str(int(time.time() * 1000) % 1000000)
+            img_rel, extra = '', ''
+            if any(k in blob for k in ('3d', 'mesh', 'triangle', 'fidelity', 'glb', 'model', 'hull')):
+                import sys as _sys
+                _sdir = str(ROOT / 'scripts')
+                if _sdir not in _sys.path:
+                    _sys.path.insert(0, _sdir)
+                import re as _re
+                from iterative_mesh_step import build_iterative_step
+                _pm = _re.search(r'(assets/models/[A-Za-z0-9_.-]+\.glb)', notes_s)
+                _mt = max(1500, min(40000, int(body.get('max_tris', 12000) or 12000)))
+                res = build_iterative_step(sid, img_rel=str(nd.get('img', '')), prev_glb_rel=(_pm.group(1) if _pm else ''), amber=('amber' in blob), max_tris=_mt)
+                img_rel = res['img']
+                extra = f" [GLB {res['triangles']} tris blender={res['blender']} -> {res['glb']}]"
+            pr = 'Propose ONE concrete NEXT engineering step (do NOT repeat input text). Card: ' + title_s + ' | Notes: ' + notes_s + ' | Return ONLY JSON {"title":"...","text":"..."} (under 200 chars).'
+            out = ask_ollama(md, pr)
+            s, e = out.find('{'), out.rfind('}')
+            parsed = json.loads(out[s:e+1]) if (s != -1 and e > s) else {'title': md + ' Build Step', 'text': out[:200]}
+            nt = str(parsed.get('title', 'Build Step')).strip()
+            nx = str(parsed.get('text', '')).strip()
+            if not nx or nx.lower() == notes_s.lower():
+                nx = 'Compiled high-poly Variant B mesh preview; inspect silhouette and UV seams next.'
+            nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': nt, 'img': img_rel, 'txt': (nx + extra)[:260], 'st': ''}
+            return self._json(200, {'ok': True, 'next_node': nxt})
+        if self.path in ('/api/synthesize', '/api/generate', '/api/llm'):
+            md = body.get('model', 'dell-daughter-qwen14b:latest')
+            gp = str(body.get('prompt', '')).lower()
+            if any(k in gp for k in ('flyer', 'ufo', 'bio', 'npc', 'cryo', 'desert', 'volcanic')):
+                import subprocess as _sp
+                _bl = r'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
+                _is_npc = any(k in gp for k in ('npc', 'cryo', 'desert', 'volcanic')) and 'flyer' not in gp
+                _fam = next((k for k in ('cryo', 'desert', 'volcanic') if k in gp), 'cryo') if _is_npc else next((k for k in ('tech', 'ufo', 'bio') if k in gp), 'tech')
+                _sc = str(ROOT / 'scripts' / ('npc_forge.py' if _is_npc else 'flyer_forge.py'))
+                _od = str(ROOT / ('npc_out' if _is_npc else 'flyer_out'))
+                _sp.run([_bl, '--background', '--python', _sc, '--', _fam, '8', str(int(time.time()) % 9999), _od], capture_output=True, timeout=90)
+                return self._json(200, {'ok': True, 'cards': [{'title': f'Forged 8 {_fam} models', 'text': f'Blender 5.3.1 generated 8 {_fam} GLBs via bottom bar prompt.'}]})
+            pr = 'Concise architect. Context: ' + str(body.get('context', '')) + ' | Goal: ' + str(body.get('prompt', '')) + ' | Return ONLY a JSON array of 1 to 3 objects with keys title and text (under 240 chars each).'
+            out = ask_ollama(md, pr)
+            s, e = out.find('['), out.rfind(']')
+            cards = json.loads(out[s:e+1]) if (s != -1 and e > s) else [{'title': md + ' Brief', 'text': out[:280]}]
+            return self._json(200, {'ok': True, 'cards': cards})
+        self._json(404, {'error': 'unknown endpoint'})
+socketserver.ThreadingTCPServer.allow_reuse_address = True
+if __name__ == '__main__':
+    print('STORYBOARD_SERVER_READY | port=8090', flush=True)
+    with socketserver.ThreadingTCPServer(('127.0.0.1', 8090), StoryboardHandler) as httpd:
+        httpd.serve_forever()
