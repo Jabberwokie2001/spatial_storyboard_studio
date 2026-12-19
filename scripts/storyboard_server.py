@@ -9,6 +9,8 @@ ROOT = STUDIO_ROOT
 OUT = ROOT / 'out'
 LEDGER = ROOT / 'ledgers' / 'storyboard_state.json'
 LOCK_F = ROOT / 'ledgers' / 'storyboard_state.lock'
+OUT.mkdir(parents=True, exist_ok=True)
+LEDGER.parent.mkdir(parents=True, exist_ok=True)
 @contextlib.contextmanager
 def db_lock():
     LOCK_F.parent.mkdir(parents=True, exist_ok=True)
