@@ -197,7 +197,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 import sys as _sys; _sys.path.insert(0, str(APP_ROOT / 'scripts')); from iterative_mesh_step import _find_blender; _bl = _find_blender() or 'blender'
                 _is_npc = any(k in gp for k in ('npc', 'cryo', 'desert', 'volcanic')) and 'flyer' not in gp
                 _fam = next((k for k in ('cryo', 'desert', 'volcanic') if k in gp), 'cryo') if _is_npc else next((k for k in ('tech', 'ufo', 'bio') if k in gp), 'tech')
-                _sc = str(ROOT / 'scripts' / ('npc_forge.py' if _is_npc else 'flyer_forge.py'))
+                _sc = str(APP_ROOT / 'scripts' / ('npc_forge.py' if _is_npc else 'flyer_forge.py'))
                 _od = str(ROOT / ('npc_out' if _is_npc else 'flyer_out'))
                 _proc = _sp.run([_bl, '--background', '--python', _sc, '--', _fam, '8', str(int(time.time()) % 9999), _od], capture_output=True, text=True, timeout=90)
                 if _proc.returncode != 0:
