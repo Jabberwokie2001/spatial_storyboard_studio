@@ -12,7 +12,7 @@ CIRCLE3.mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import iterative_mesh_step as ims
 
-def _quality_gate(glb_rel: str, max_tris: int) -> tuple[bool, str]:
+def _quality_gate(glb_rel: str, max_tris: int, iou: float | None = None, min_iou: float = 0.35) -> tuple[bool, str]:
     gp = OUT / glb_rel
     if not gp.is_file():
         return False, 'missing_glb'
@@ -24,6 +24,8 @@ def _quality_gate(glb_rel: str, max_tris: int) -> tuple[bool, str]:
     ext = np.asarray(m.bounds[1] - m.bounds[0], dtype=np.float64)
     if float(np.min(ext)) < float(np.max(ext)) * 0.02:
         return False, 'collapsed_flat'
+    if iou is not None and float(iou) < float(min_iou):
+        return False, f'low_iou:{float(iou):.3f}'
     return True, 'ok'
 
 def _collapse_8strip_to_2d(strip_rel: str, out_name: str) -> str:
@@ -92,6 +94,39 @@ def run_best_ball(glb_rel: str, img_rel: str = '', max_tris: int = 10000, amber:
                     shutil.move(str(fp), str(dst))
                     entry[key] = f'{rel_prefix}/{dst.name}'
             circle3.append(entry)
+    if img_rel and 'turntable8_' in img_rel and (OUT / img_rel).is_file():
+        from visual_hull_carver import carve_strip_to_mesh
+        vh_mesh, vh_iou = carve_strip_to_mesh(OUT / img_rel, n=32)
+        vh_sid = f'draft_{stem}_visual_hull'
+        vh_glb_rel = f'assets/models/{vh_sid}.glb'
+        vh_img_rel = f'storyboard_exports/{vh_sid}_iso.png'
+        vh_mesh.export(OUT / vh_glb_rel)
+        ims._render_iso_preview(vh_mesh, OUT / vh_img_rel, amber=amber)
+        vh_ok, vh_reason = _quality_gate(vh_glb_rel, max_tris, iou=vh_iou)
+        vh_entry = {'lane': 'visual_hull', 't': f'{stem} [visual_hull]', 'glb': vh_glb_rel, 'img': vh_img_rel, 'tris': int(len(vh_mesh.faces)), 'iou': vh_iou, 'gate': vh_reason}
+        if vh_ok:
+            if pdir:
+                p_models = pdir / 'models'
+                p_models.mkdir(parents=True, exist_ok=True)
+                for key in ('glb', 'img'):
+                    fp = OUT / vh_entry[key]
+                    if fp.is_file():
+                        dst = p_models / fp.name
+                        shutil.move(str(fp), str(dst))
+                        vh_entry[key] = f'projects/{project}/models/{dst.name}'
+            promoted.append(vh_entry)
+        else:
+            c3_dir = (pdir / 'circle3_scratch') if pdir else CIRCLE3
+            c3_dir.mkdir(parents=True, exist_ok=True)
+            rel_pref = f'projects/{project}/circle3_scratch' if pdir else 'circle3_scratch'
+            for key in ('glb', 'img'):
+                fp = OUT / vh_entry[key]
+                if fp.is_file():
+                    dst = c3_dir / fp.name
+                    shutil.move(str(fp), str(dst))
+                    vh_entry[key] = f'{rel_pref}/{dst.name}'
+            circle3.append(vh_entry)
+    promoted.sort(key=lambda e: float(e.get('iou', -1.0)), reverse=True)
     report = {'source': glb_rel, 'project': project, 'promoted': promoted, 'circle3': circle3}
     rep_dir = (pdir / 'circle3_scratch') if pdir else CIRCLE3
     rep_dir.mkdir(parents=True, exist_ok=True)
