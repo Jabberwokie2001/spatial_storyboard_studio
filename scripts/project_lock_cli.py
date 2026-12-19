@@ -8,7 +8,10 @@ NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 def manage_project(name: str, action: str, milestone: str = '') -> dict:
     if not NAME_RE.match(name):
         raise ValueError(f"invalid project name: {name}")
-    pdir = (PROJECTS / name).resolve()
+    raw_p = PROJECTS / name
+    if raw_p.is_symlink():
+        raise ValueError('symlinked project directory rejected')
+    pdir = raw_p.resolve()
     if pdir.parent != PROJECTS.resolve():
         raise ValueError("project path escaped out/projects")
     for sub in ("models", "exports", "circle3_scratch"):

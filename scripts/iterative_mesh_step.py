@@ -13,6 +13,10 @@ MODELS.mkdir(parents=True, exist_ok=True)
 EXPORTS.mkdir(parents=True, exist_ok=True)
 
 def _find_blender() -> str | None:
+    import os
+    env_b = os.environ.get('BLENDER_EXE', '').strip()
+    if env_b and pathlib.Path(env_b).is_file():
+        return env_b
     b = shutil.which("blender")
     if b:
         return b

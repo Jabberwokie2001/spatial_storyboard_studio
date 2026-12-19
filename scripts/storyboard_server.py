@@ -118,6 +118,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     'color': str(it.get('color', '#facc15')),
                 })
             out_p = pathlib.Path(str(STUDIO_ROOT / 'ledgers', 'sky_mmo_scene_placements.json'))
+            out_p.parent.mkdir(parents=True, exist_ok=True)
             out_p.write_text(json.dumps(items, indent=2) + '\n', encoding='utf-8')
             return self._json(200, {'ok': True, 'count': len(items), 'path': str(out_p)})
         if self.path == '/api/state':
@@ -128,7 +129,11 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
         if self.path == '/api/slice_disk':
             sdir = OUT / 'assets' / 'slices'
             sdir.mkdir(parents=True, exist_ok=True)
-            fname = str(body.get('id', 'sl')) + '.webp'
+            import re as _re_sl
+            _sid = str(body.get('id', 'sl'))
+            if not _re_sl.match(r'^[A-Za-z0-9_-]+$', _sid):
+                return self._json(400, {'ok': False, 'error': 'invalid_slice_id'})
+            fname = _sid + '.webp'
             (sdir / fname).write_bytes(base64.b64decode(body.get('data_url', '').split(',', 1)[-1]))
             return self._json(200, {'ok': True, 'path': 'assets/slices/' + fname})
         if self.path == '/api/agent_step':

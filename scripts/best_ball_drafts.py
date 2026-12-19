@@ -9,7 +9,7 @@ ROOT = STUDIO_ROOT
 OUT = ROOT / "out"
 CIRCLE3 = OUT / "circle3_scratch"
 CIRCLE3.mkdir(parents=True, exist_ok=True)
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import iterative_mesh_step as ims
 
 def _quality_gate(glb_rel: str, max_tris: int) -> tuple[bool, str]:
@@ -38,7 +38,16 @@ def _collapse_8strip_to_2d(strip_rel: str, out_name: str) -> str:
     Image.fromarray(acc.astype(np.uint8)).save(dst)
     return f'circle3_scratch/{out_name}'
 
+def _safe_input_rel(rel: str) -> str:
+    if not rel:
+        return ''
+    fp = (OUT / str(rel).lstrip('/\\')).resolve()
+    if OUT.resolve() not in fp.parents:
+        raise ValueError(f'input escaped OUT: {rel}')
+    return str(fp.relative_to(OUT.resolve())).replace('\\', '/')
 def run_best_ball(glb_rel: str, img_rel: str = '', max_tris: int = 10000, amber: bool = False) -> dict:
+    glb_rel = _safe_input_rel(glb_rel)
+    img_rel = _safe_input_rel(img_rel)
     stem = pathlib.Path(glb_rel).stem
     promoted, circle3 = [], []
     routes = [
@@ -139,7 +148,7 @@ def keep_winner(stem: str, winner_lane: str, project: str = '') -> dict:
         for fp in list(folder.iterdir()):
             if not fp.is_file() or not _DRAFT_RE.match(fp.name):
                 continue
-            if fp.name.startswith(prefix) and not (fp.name.startswith(keep_tag + '_') or fp.name.startswith(keep_tag + '.')):
+            if fp.name.startswith(prefix) and fp.name not in (keep_tag + '.glb', keep_tag + '_iso.png', keep_tag + '.png'):
                 _TRASH.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(fp), str(_TRASH / fp.name))
                 moved.append(fp.name)
