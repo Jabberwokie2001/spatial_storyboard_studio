@@ -140,7 +140,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 from iterative_mesh_step import build_iterative_step
                 _pm = _re.search(r'(assets/models/[A-Za-z0-9_.-]+\.glb)', notes_s)
                 _mt = max(1500, min(40000, int(body.get('max_tris', 12000) or 12000)))
-                res = build_iterative_step(sid, img_rel=str(nd.get('img', '')), prev_glb_rel=(_pm.group(1) if _pm else ''), amber=('amber' in blob), max_tris=_mt)
+                _stg = 'zones' if any(w in blob for w in ('crevice', 'paint', 'zone', 'color', 'contrast', 'ao', 'shade')) else ('attachments' if any(w in blob for w in ('top', 'detail', 'fin', 'attach', 'socket', 'greeble', 'marker')) else ('cleanup' if any(w in blob for w in ('clean', 'island', 'float', 'weld', 'bridge', 'lint')) else 'auto'))
+                res = build_iterative_step(sid, img_rel=str(nd.get('img', '')), prev_glb_rel=(_pm.group(1) if _pm else ''), amber=('amber' in blob), max_tris=_mt, stage=_stg)
                 img_rel = res['img']
                 extra = f" [GLB {res['triangles']} tris blender={res['blender']} -> {res['glb']}]"
             pr = 'Propose ONE concrete NEXT engineering step (do NOT repeat input text). Card: ' + title_s + ' | Notes: ' + notes_s + ' | Return ONLY JSON {"title":"...","text":"..."} (under 200 chars).'
@@ -153,6 +154,23 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 nx = 'Compiled high-poly Variant B mesh preview; inspect silhouette and UV seams next.'
             nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': nt, 'img': img_rel, 'txt': (nx + extra)[:260], 'st': ''}
             return self._json(200, {'ok': True, 'next_node': nxt})
+        if self.path == '/api/best_ball':
+            import sys as _sys
+            _sys.path.insert(0, str(ROOT / 'scripts'))
+            from best_ball_drafts import run_best_ball
+            rep = run_best_ball(str(body.get('glb', '')), img_rel=str(body.get('img', '')), max_tris=int(body.get('max_tris', 10000) or 10000), amber=bool(body.get('amber', False)))
+            return self._json(200, {'ok': True, 'cards': rep['promoted'], 'quarantined_count': len(rep['circle3'])})
+        if self.path == '/api/draft_winner':
+            import sys as _sys
+            _sys.path.insert(0, str(ROOT / 'scripts'))
+            from best_ball_drafts import keep_winner
+            return self._json(200, keep_winner(str(body.get('stem', '')), str(body.get('lane', '')), project=str(body.get('project', ''))))
+        if self.path == '/api/draft_delete':
+            import sys as _sys
+            _sys.path.insert(0, str(ROOT / 'scripts'))
+            from best_ball_drafts import safe_quarantine_draft
+            res = safe_quarantine_draft(str(body.get('path', '')), confirm=str(self.headers.get('X-Studio-Confirm', '')))
+            return self._json(200 if res.get('ok') else 403, res)
         if self.path in ('/api/synthesize', '/api/generate', '/api/llm'):
             md = body.get('model', 'dell-daughter-qwen14b:latest')
             gp = str(body.get('prompt', '')).lower()

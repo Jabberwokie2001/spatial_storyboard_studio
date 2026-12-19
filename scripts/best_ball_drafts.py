@@ -1,0 +1,146 @@
+import os as _os, pathlib as _pl
+STUDIO_ROOT = _pl.Path(_os.environ.get('STUDIO_ROOT', str(_pl.Path(__file__).resolve().parent.parent)))
+import json, pathlib, shutil, sys
+import numpy as np
+from PIL import Image
+import trimesh
+
+ROOT = STUDIO_ROOT
+OUT = ROOT / "out"
+CIRCLE3 = OUT / "circle3_scratch"
+CIRCLE3.mkdir(parents=True, exist_ok=True)
+sys.path.insert(0, str(ROOT / "scripts"))
+import iterative_mesh_step as ims
+
+def _quality_gate(glb_rel: str, max_tris: int) -> tuple[bool, str]:
+    gp = OUT / glb_rel
+    if not gp.is_file():
+        return False, 'missing_glb'
+    m = trimesh.load(gp, force='mesh')
+    if not isinstance(m, trimesh.Trimesh) or len(m.faces) == 0:
+        return False, 'empty_mesh'
+    if len(m.faces) > max_tris:
+        return False, f'over_budget:{len(m.faces)}'
+    ext = np.asarray(m.bounds[1] - m.bounds[0], dtype=np.float64)
+    if float(np.min(ext)) < float(np.max(ext)) * 0.02:
+        return False, 'collapsed_flat'
+    return True, 'ok'
+
+def _collapse_8strip_to_2d(strip_rel: str, out_name: str) -> str:
+    im = Image.open(OUT / strip_rel).convert('RGBA')
+    w, h = im.size
+    fw = max(1, w // 8)
+    acc = np.zeros((h, fw, 4), dtype=np.float32)
+    for i in range(8):
+        crop = np.asarray(im.crop((i * fw, 0, (i + 1) * fw, h)), dtype=np.float32)
+        acc = np.maximum(acc, crop)
+    dst = CIRCLE3 / out_name
+    Image.fromarray(acc.astype(np.uint8)).save(dst)
+    return f'circle3_scratch/{out_name}'
+
+def run_best_ball(glb_rel: str, img_rel: str = '', max_tris: int = 10000, amber: bool = False) -> dict:
+    stem = pathlib.Path(glb_rel).stem
+    promoted, circle3 = [], []
+    routes = [
+        ('attach_then_zones', glb_rel, '', 'auto', 1),
+        ('attachments_only', glb_rel, '', 'attachments', 1),
+        ('zones_only', glb_rel, '', 'zones', 1),
+    ]
+    if img_rel and (OUT / img_rel).is_file():
+        routes.append(('flat_direct', '', img_rel, 'cleanup', 2))
+        if 'turntable8_' in img_rel:
+            proj_rel = _collapse_8strip_to_2d(img_rel, f'{stem}_8frame_proj.png')
+            routes.append(('8frame_proj', '', proj_rel, 'cleanup', 2))
+    for lane, g_in, i_in, stg, ps in routes:
+        sid = f'draft_{stem}_{lane}'
+        res = ims.build_iterative_step(sid, img_rel=i_in, prev_glb_rel=g_in, max_tris=max_tris, passes=ps, remesh=False, stage=stg, amber=amber)
+        ok, reason = _quality_gate(res['glb'], max_tris)
+        entry = {'lane': lane, 't': f'{stem} [{lane}]', 'glb': res['glb'], 'img': res['img'], 'tris': res['triangles'], 'gate': reason}
+        if ok:
+            promoted.append(entry)
+        else:
+            for key in ('glb', 'img'):
+                fp = OUT / entry[key]
+                if fp.is_file():
+                    dst = CIRCLE3 / fp.name
+                    shutil.move(str(fp), str(dst))
+                    entry[key] = f'circle3_scratch/{dst.name}'
+            circle3.append(entry)
+    report = {'source': glb_rel, 'promoted': promoted, 'circle3': circle3}
+    (CIRCLE3 / f'report_{stem}.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+    print('BEST_BALL_REPORT:', json.dumps(report))
+    return report
+
+if __name__ == '__main__':
+    t_glb = sys.argv[1] if len(sys.argv) > 1 else 'assets/models/FLY_tech_05_awacs.glb'
+    t_img = sys.argv[2] if len(sys.argv) > 2 else 'storyboard_exports/turntable8_draft_FLY_tech_05_awacs_turntable.png'
+    run_best_ball(t_glb, img_rel=t_img)
+
+import re as _re
+_DRAFT_RE = _re.compile(r'^draft_[A-Za-z0-9_.-]+\.(?:glb|png)$')
+_TRASH = CIRCLE3 / 'trash'
+_ALLOWED_DIRS = (OUT / 'assets' / 'models', OUT / 'storyboard_exports', CIRCLE3)
+
+PROJECTS = OUT / 'projects'
+
+def _project_root_for(fp: pathlib.Path):
+    proj_base = PROJECTS.resolve()
+    try:
+        rel = fp.resolve().relative_to(proj_base)
+    except ValueError:
+        return None
+    return proj_base / rel.parts[0] if rel.parts else None
+
+def _is_project_readonly(project_dir) -> bool:
+    if project_dir is None:
+        return False
+    lock_p = pathlib.Path(project_dir) / 'project_lock.json'
+    if not lock_p.is_file():
+        return False
+    try:
+        return bool(json.loads(lock_p.read_text('utf-8-sig')).get('readonly') is True)
+    except Exception:
+        return True
+def safe_quarantine_draft(rel_path: str, confirm: str = '') -> dict:
+    if confirm != 'delete-draft':
+        return {'ok': False, 'error': 'missing_confirm_header'}
+    fp = (OUT / str(rel_path).lstrip('/\\')).resolve()
+    if _is_project_readonly(_project_root_for(fp)):
+        return {'ok': False, 'error': 'project_readonly'}
+    if not _DRAFT_RE.match(fp.name):
+        return {'ok': False, 'error': 'not_a_draft_artifact'}
+    _proj_dir = _project_root_for(fp)
+    _proj_allowed = tuple((_proj_dir / sub).resolve() for sub in ('models', 'exports', 'circle3_scratch')) if _proj_dir else ()
+    if fp.parent not in tuple(d.resolve() for d in _ALLOWED_DIRS) + _proj_allowed:
+        return {'ok': False, 'error': 'outside_allowed_dir'}
+    if not fp.is_file():
+        return {'ok': False, 'error': 'not_found'}
+    _TRASH.mkdir(parents=True, exist_ok=True)
+    dst = _TRASH / fp.name
+    shutil.move(str(fp), str(dst))
+    return {'ok': True, 'moved_to': f'circle3_scratch/trash/{dst.name}'}
+
+def keep_winner(stem: str, winner_lane: str, project: str = '') -> dict:
+    if project:
+        if not _re.match(r'^[A-Za-z0-9_-]+$', project):
+            return {'ok': False, 'error': 'invalid_project'}
+        pdir = (PROJECTS / project).resolve()
+        if _is_project_readonly(pdir):
+            return {'ok': False, 'error': 'project_readonly'}
+    if not _re.match(r'^[A-Za-z0-9_-]+$', stem):
+        return {'ok': False, 'error': 'invalid_stem'}
+    prefix = f'draft_{stem}_'
+    keep_tag = f'draft_{stem}_{winner_lane}'
+    moved = []
+    _scan_dirs = tuple((PROJECTS / project / sub) for sub in ('models', 'exports', 'circle3_scratch')) if project else _ALLOWED_DIRS
+    for folder in _scan_dirs:
+        if not folder.exists():
+            continue
+        for fp in list(folder.iterdir()):
+            if not fp.is_file() or not _DRAFT_RE.match(fp.name):
+                continue
+            if fp.name.startswith(prefix) and not fp.name.startswith(keep_tag):
+                _TRASH.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(fp), str(_TRASH / fp.name))
+                moved.append(fp.name)
+    return {'ok': True, 'kept': keep_tag, 'moved_count': len(moved), 'moved': moved}

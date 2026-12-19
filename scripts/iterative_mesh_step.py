@@ -43,14 +43,111 @@ def _render_iso_preview(mesh: trimesh.Trimesh, out_png: pathlib.Path, amber: boo
     light = np.array([0.45, 0.72, 0.52])
     light /= np.linalg.norm(light)
     fn = np.asarray(mesh.face_normals)
-    for fi in order[-2400:]:
+    for fi in order:
         f = faces[fi]
         nd = float(np.clip(np.dot(fn[fi], light) * 0.5 + 0.5, 0.15, 1.0))
-        col = (int(245 * nd), int(175 * nd), int(65 * nd), 255) if amber else (int(110 * nd), int(185 * nd), int(235 * nd), 255)
+        if getattr(mesh.visual, 'kind', None) == 'face' and len(mesh.visual.face_colors) == len(faces):
+            fc_rgba = mesh.visual.face_colors[fi]
+            col = (int(fc_rgba[0] * nd), int(fc_rgba[1] * nd), int(fc_rgba[2] * nd), 255)
+        else:
+            col = (int(245 * nd), int(175 * nd), int(65 * nd), 255) if amber else (int(110 * nd), int(185 * nd), int(235 * nd), 255)
         dr.polygon([(px[f[0]], py[f[0]]), (px[f[1]], py[f[1]]), (px[f[2]], py[f[2]])], fill=col)
     im.save(out_png)
 
-def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', smooth_iters: int = 3, grid: int = 48, amber: bool = False, max_tris: int = 12000) -> dict:
+def _lint_weld_islands(mesh: trimesh.Trimesh, min_ratio: float = 0.05) -> trimesh.Trimesh:
+    parts = [pt for pt in mesh.split(only_watertight=False) if len(pt.faces) > 0]
+    if len(parts) <= 1:
+        return mesh
+    parts.sort(key=lambda pt: len(pt.faces), reverse=True)
+    main = parts[0]
+    cutoff = max(12, int(len(main.faces) * min_ratio))
+    kept = [main]
+    struts = []
+    for sub in parts[1:]:
+        if len(sub.faces) < cutoff:
+            continue
+        kept.append(sub)
+        p0 = np.asarray(main.vertices[np.argmin(np.linalg.norm(main.vertices - sub.centroid, axis=1))], dtype=np.float64)
+        p1 = np.asarray(sub.centroid, dtype=np.float64)
+        if float(np.linalg.norm(p1 - p0)) > 1e-4:
+            struts.append(trimesh.creation.cylinder(radius=0.014, segment=np.vstack([p0, p1]), sections=6))
+    merged = trimesh.util.concatenate(kept + struts)
+    merged.fix_normals()
+    return merged
+def _apply_secondary_attachments(mesh: trimesh.Trimesh) -> trimesh.Trimesh:
+    if len(mesh.faces) == 0:
+        return mesh
+    bmin, bmax = mesh.bounds
+    ctr = 0.5 * (bmin + bmax)
+    ext = np.maximum(bmax - bmin, 1e-3)
+    ex, ey, ez = float(ext[0]), float(ext[1]), float(ext[2])
+    parts = [mesh]
+    crest = trimesh.creation.box(extents=(max(0.02, ex * 0.08), max(0.03, ey * 0.24), max(0.04, ez * 0.36)))
+    crest.apply_translation((ctr[0], bmax[1] + ey * 0.06, ctr[2] - ez * 0.06))
+    parts.append(crest)
+    for side in (-1.0, 1.0):
+        port = trimesh.creation.cylinder(radius=max(0.015, min(ex, ey) * 0.075), height=max(0.03, ez * 0.14), sections=10)
+        port.apply_transform(trimesh.transformations.rotation_matrix(np.pi * 0.5, [1.0, 0.0, 0.0]))
+        port.apply_translation((ctr[0] + side * ex * 0.22, ctr[1], bmin[2] - ez * 0.03))
+        parts.append(port)
+        tab = trimesh.creation.box(extents=(max(0.02, ex * 0.10), max(0.015, ey * 0.06), max(0.03, ez * 0.18)))
+        tab.apply_translation((ctr[0] + side * (ex * 0.50), ctr[1], ctr[2] - ez * 0.04))
+        parts.append(tab)
+    out = trimesh.util.concatenate(parts)
+    out.fix_normals()
+    return out
+
+def _apply_surface_zones(mesh: trimesh.Trimesh, amber: bool = False) -> trimesh.Trimesh:
+    if len(mesh.faces) == 0:
+        return mesh
+    bmin, bmax = mesh.bounds
+    span = np.maximum(bmax - bmin, 1e-4)
+    fc = np.asarray(mesh.triangles_center, dtype=np.float64)
+    fn = np.asarray(mesh.face_normals, dtype=np.float64)
+    rel = (fc - bmin) / span
+    primary = np.array([224, 172, 92, 255], dtype=np.uint8) if amber else np.array([156, 196, 224, 255], dtype=np.uint8)
+    recess = np.array([48, 56, 72, 255], dtype=np.uint8)
+    accent = np.array([255, 226, 110, 255], dtype=np.uint8) if amber else np.array([86, 240, 220, 255], dtype=np.uint8)
+    colors = np.repeat(primary[None, :], len(mesh.faces), axis=0)
+    recess_mask = (fn[:, 1] < -0.25) | (np.abs(fn[:, 0]) > 0.85)
+    accent_mask = (rel[:, 2] < 0.12) | ((rel[:, 1] > 0.86) & (rel[:, 2] < 0.55))
+    colors[recess_mask] = recess
+    colors[accent_mask] = accent
+    ctr = 0.5 * (bmin + bmax)
+    rad = np.linalg.norm(fc - ctr, axis=1)
+    rn = np.clip(rad / max(float(np.max(rad)), 1e-4), 0.0, 1.0)
+    ao = np.clip(0.58 + 0.42 * (0.55 * rn + 0.45 * np.clip(fn[:, 1] * 0.5 + 0.5, 0.0, 1.0)), 0.48, 1.0)
+    colors[:, :3] = np.clip(colors[:, :3].astype(np.float32) * ao[:, None], 0, 255).astype(np.uint8)
+    mesh.visual = trimesh.visual.ColorVisuals(mesh=mesh, face_colors=colors)
+    return mesh
+def _apply_surface_markers(mesh: trimesh.Trimesh, max_count: int = 8) -> trimesh.Trimesh:
+    if len(mesh.faces) == 0:
+        return mesh
+    fn = np.asarray(mesh.face_normals, dtype=np.float64)
+    up_idx = np.where(fn[:, 1] > 0.72)[0]
+    if len(up_idx) == 0:
+        return mesh
+    bmin, bmax = mesh.bounds
+    unit = max(float(np.min(np.maximum(bmax - bmin, 1e-3))) * 0.045, 0.012)
+    pick = up_idx[np.linspace(0, len(up_idx) - 1, min(max_count, len(up_idx)), dtype=int)]
+    nodes = [mesh]
+    for fi in pick:
+        pt = mesh.triangles_center[fi]
+        nod = trimesh.creation.box(extents=(unit * 1.4, unit * 0.65, unit * 1.4))
+        nod.apply_translation((float(pt[0]), float(pt[1]) + unit * 0.25, float(pt[2])))
+        nodes.append(nod)
+    out = trimesh.util.concatenate(nodes)
+    out.fix_normals()
+    return out
+def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', smooth_iters: int = 3, grid: int = 48, amber: bool = False, max_tris: int = 12000, passes: int = 3, voxel_size: float = 0.045, remesh: bool = True, stage: str = 'auto') -> dict:
+    if not prev_glb_rel and img_rel:
+        _stem = pathlib.Path(img_rel.split('?')[0]).stem
+        for _pref in ('turntable8_', 'card_'):
+            if _stem.startswith(_pref):
+                _cand = MODELS / (_stem[len(_pref):] + '.glb')
+                if _cand.is_file():
+                    prev_glb_rel = 'assets/models/' + _cand.name
+                break
     prev_p = (OUT / prev_glb_rel) if prev_glb_rel else None
     src_p = (OUT / img_rel.split('?')[0]) if img_rel else None
     if prev_p and prev_p.is_file():
@@ -62,7 +159,12 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
         arr = np.asarray(im, dtype=np.float32) / 255.0
         lum = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
         alpha = arr[:, :, 3]
-        mask = np.where(alpha < 0.98, alpha, np.where(lum < 0.92, 1.0 - lum, 0.0))
+        rgb = arr[:, :, :3]
+        corners = np.concatenate([rgb[:3, :3].reshape(-1, 3), rgb[:3, -3:].reshape(-1, 3), rgb[-3:, :3].reshape(-1, 3), rgb[-3:, -3:].reshape(-1, 3)], axis=0)
+        bg = np.median(corners, axis=0)
+        dist = np.linalg.norm(rgb - bg, axis=2) / 1.732
+        fg = np.clip((dist - 0.09) / 0.45, 0.0, 1.0) * (0.45 + 0.55 * lum)
+        mask = np.where(alpha < 0.98, alpha, fg)
         step = 2.0 / grid
         boxes = []
         for gy in range(grid):
@@ -77,6 +179,14 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
         trimesh.smoothing.filter_laplacian(mesh, iterations=max(1, smooth_iters))
     else:
         mesh = trimesh.creation.icosphere(subdivisions=3)
+    _is_param = pathlib.Path(prev_glb_rel).stem.startswith(('FLY_', 'NPC_')) if prev_glb_rel else False
+    if not _is_param:
+        mesh = _lint_weld_islands(mesh)
+    if stage in ('auto', 'attachments'):
+        mesh = _apply_secondary_attachments(mesh)
+        mesh = _apply_surface_markers(mesh)
+    if stage in ('auto', 'zones'):
+        mesh = _apply_surface_zones(mesh, amber=amber)
     mesh.fix_normals()
     glb_rel = f'assets/models/{sid}.glb'
     glb_p = OUT / glb_rel
@@ -90,10 +200,18 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
             f'bpy.ops.import_scene.gltf(filepath={repr(str(glb_p))})\n'
             'for o in bpy.context.scene.objects:\n'
             '    if o.type == "MESH":\n'
-            '        mod = o.modifiers.new("Bevel", "BEVEL")\n'
-            '        mod.width = 0.012; mod.segments = 2\n'
             '        bpy.context.view_layer.objects.active = o\n'
-            '        bpy.ops.object.modifier_apply(modifier=mod.name)\n'
+        f'        for _pi in range(max(1, min(6, int(passes)))):\n'
+        f'            if _pi == 0 and {bool(remesh) and not (bool(prev_glb_rel) and pathlib.Path(prev_glb_rel).stem.startswith(("FLY_", "NPC_")))}:\n'
+        '                _m = o.modifiers.new("Remesh", "REMESH")\n'
+        f'                _m.mode = "VOXEL"; _m.voxel_size = {max(0.014, min(0.09, float(voxel_size))):.4f}; _m.use_smooth_shade = True\n'
+        '            elif _pi % 2 == 1:\n'
+        '                _m = o.modifiers.new("Smooth", "CORRECTIVE_SMOOTH")\n'
+        '                _m.iterations = 4; _m.factor = 0.5\n'
+        '            else:\n'
+        '                _m = o.modifiers.new("Bevel", "BEVEL")\n'
+        '                _m.width = 0.01; _m.segments = 2\n'
+        '            bpy.ops.object.modifier_apply(modifier=_m.name)\n'
         f'        if len(o.data.polygons) > {max(1500, min(40000, int(max_tris)))}:\n'
         '            tri = o.modifiers.new("Triangulate", "TRIANGULATE")\n'
         '            bpy.ops.object.modifier_apply(modifier=tri.name)\n'
@@ -110,7 +228,9 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
                 mesh = reloaded
     img_out_rel = f'storyboard_exports/{sid}_iso.png'
     _render_iso_preview(mesh, OUT / img_out_rel, amber=amber)
-    return {'glb': glb_rel, 'img': img_out_rel, 'triangles': int(len(mesh.faces)), 'verts': int(len(mesh.vertices)), 'blender': used_blender}
+    _comps = len(mesh.split(only_watertight=False)) if len(mesh.faces) else 0
+    _area = round(float(mesh.area), 3) if len(mesh.faces) else 0.0
+    return {'glb': glb_rel, 'img': img_out_rel, 'triangles': int(len(mesh.faces)), 'verts': int(len(mesh.vertices)), 'components': int(_comps), 'area': _area, 'blender': used_blender}
 
 def bake_8dir_strip(glb_rel: str, out_name: str = '', amber: bool = False) -> str:
     glb_p = OUT / glb_rel
