@@ -1,0 +1,17 @@
+﻿name: Studio Invariants
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m py_compile scripts/storyboard_server.py scripts/best_ball_drafts.py scripts/iterative_mesh_step.py scripts/visual_hull_carver.py
+      - run: python tests/test_studio_invariants.py -v
