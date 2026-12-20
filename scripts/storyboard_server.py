@@ -89,6 +89,14 @@ def _jit_context(prompt_txt):
     max_c = max(matched_hubs.values(), default=0)
     gate = 'HOLD_HUB' if max_c >= 2 else 'AUTO_STAGE'
     return f'JIT_GATE={gate} max_callers={max_c} hubs={matched_hubs} tools={picked}'
+def _write_glb_sidecar(glb_path: pathlib.Path, meta: dict) -> pathlib.Path:
+    import hashlib as _hl
+    rec = dict(meta)
+    rec['sha256'] = _hl.sha256(glb_path.read_bytes()).hexdigest()
+    sp = glb_path.with_suffix('.meta.json')
+    sp.write_text(json.dumps(rec, indent=2, sort_keys=True), encoding='utf-8')
+    return sp
+
 def _validate_freeform_ast(code: str) -> str:
     import ast as _ast
     try:
@@ -300,6 +308,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                             _parts = len(_m_chk.split(only_watertight=False))
                             _ext = _m_chk.extents
                             if len(_m_chk.faces) >= 400 and _parts >= 4 and float(_ext[0]) >= float(_ext[2]) * 1.4:
+                                _write_glb_sidecar(_glb_abs, {'tool': _req_tool, 'model': md, 'overrides': _ov, 'triangles': int(len(_m_chk.faces)), 'parts': int(_parts)})
                                 _ok = True
                                 break
                             _last_err = f'weak_structure:tris={len(_m_chk.faces)},parts={_parts},span_ratio={float(_ext[0])/max(float(_ext[2]),1e-4):.2f} (need >=400 tris, >=4 distinct parts, wingspan >= 1.4x height)'

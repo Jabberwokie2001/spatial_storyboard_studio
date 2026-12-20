@@ -105,5 +105,17 @@ class StudioInvariantTests(unittest.TestCase):
         self.assertEqual(len(res["palette"]["hull"]), 3)
         self.assertEqual(ss._validate_freeform_ast("import llm_vocab\np = llm_vocab.palette('cryo')\n"), "")
 
+    def test_write_glb_sidecar_records_sha256_and_metadata(self):
+        import hashlib, json
+        gp = bb.OUT / "assets" / "models" / "test_sidecar.glb"
+        gp.parent.mkdir(parents=True, exist_ok=True)
+        gp.write_bytes(b"glb-test-payload")
+        sp = ss._write_glb_sidecar(gp, {"tool": "blender-freeform", "model": "local", "triangles": 420, "parts": 5})
+        self.assertTrue(sp.is_file())
+        data = json.loads(sp.read_text("utf-8"))
+        self.assertEqual(data["sha256"], hashlib.sha256(b"glb-test-payload").hexdigest())
+        self.assertEqual(data["triangles"], 420)
+        self.assertEqual(data["parts"], 5)
+
 if __name__ == "__main__":
     unittest.main()
