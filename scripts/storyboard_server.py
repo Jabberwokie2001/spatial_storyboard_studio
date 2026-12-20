@@ -65,7 +65,7 @@ DISK_TOOLS_LEGEND = (
     'scripts/iso_sprite_baker.py (sheet->iso sprites), '
     'sky_mmo/client_builder.py (rebuild out/sky_mmo_cockpit.html with ledgers/sky_mmo_scene_placements.json), '
     'scripts/build_simmra_cockpit.py (Three.js GLTFLoader cockpit). '
-    'Note: Blender and UE5 are not installed on Dell-M.'
+    'Note: Blender and UE5 are not installed on this host.'
 )
 def _jit_context(prompt_txt):
     import re
