@@ -12,8 +12,17 @@ LEDGER = ROOT / 'ledgers' / 'storyboard_state.json'
 LOCK_F = ROOT / 'ledgers' / 'storyboard_state.lock'
 OUT.mkdir(parents=True, exist_ok=True)
 LEDGER.parent.mkdir(parents=True, exist_ok=True)
+import threading as _db_threading
+_DB_THREAD_LOCK = _db_threading.RLock()
+
 @contextlib.contextmanager
 def db_lock():
+    with _DB_THREAD_LOCK:
+        with _db_file_lock():
+            yield
+
+@contextlib.contextmanager
+def _db_file_lock():
     LOCK_F.parent.mkdir(parents=True, exist_ok=True)
     with open(LOCK_F, 'a+b') as fh:
         if msvcrt:
@@ -35,11 +44,22 @@ TOOL_REGISTRY = [
 def load_db():
     with db_lock():
         return json.loads(LEDGER.read_text(encoding='utf-8')) if LEDGER.exists() else {'projects': {}}
+def _write_db_unlocked(db):
+    import threading as _th
+    tmp = LEDGER.with_suffix(f'.{os.getpid()}.{_th.get_ident()}.tmp')
+    tmp.write_text(json.dumps(db, indent=2), encoding='utf-8')
+    os.replace(tmp, LEDGER)
+
 def save_db(db):
     with db_lock():
-        tmp = LEDGER.with_suffix(f'.{os.getpid()}.tmp')
-        tmp.write_text(json.dumps(db, indent=2), encoding='utf-8')
-        os.replace(tmp, LEDGER)
+        _write_db_unlocked(db)
+
+def update_db(mutator):
+    with db_lock():
+        db = json.loads(LEDGER.read_text(encoding='utf-8')) if LEDGER.exists() else {'projects': {}}
+        res = mutator(db)
+        _write_db_unlocked(db)
+        return res
 DISK_TOOLS_LEGEND = (
     'Disk tools: scripts/gen_3d_glb.py (mesh->GLB), '
     'scripts/iso_sprite_baker.py (sheet->iso sprites), '
@@ -159,9 +179,9 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             out_p.write_text(json.dumps(items, indent=2) + '\n', encoding='utf-8')
             return self._json(200, {'ok': True, 'count': len(items), 'path': str(out_p)})
         if self.path == '/api/state':
-            db = load_db()
-            db.setdefault('projects', {})[body.get('project', 'sky_mmo')] = body.get('state', {})
-            save_db(db)
+            def _mut(db):
+                db.setdefault('projects', {})[body.get('project', 'sky_mmo')] = body.get('state', {})
+            update_db(_mut)
             return self._json(200, {'ok': True})
         if self.path == '/api/slice_disk':
             sdir = OUT / 'assets' / 'slices'

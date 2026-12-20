@@ -24,6 +24,17 @@ def _quality_gate(glb_rel: str, max_tris: int, iou: float | None = None, min_iou
     ext = np.asarray(m.bounds[1] - m.bounds[0], dtype=np.float64)
     if float(np.min(ext)) < float(np.max(ext)) * 0.02:
         return False, 'collapsed_flat'
+    areas = np.asarray(m.area_faces, dtype=np.float64)
+    degen = int(np.sum(~np.isfinite(areas) | (areas <= 1e-10)))
+    if degen > 0:
+        return False, f'degenerate_faces:{degen}'
+    sfaces = np.sort(np.asarray(m.faces, dtype=np.int64), axis=1)
+    dups = int(len(sfaces) - len(np.unique(sfaces, axis=0)))
+    if dups > 0:
+        return False, f'duplicate_faces:{dups}'
+    norms = np.asarray(m.face_normals, dtype=np.float64)
+    if norms.shape != (len(m.faces), 3) or not bool(np.all(np.isfinite(norms))):
+        return False, 'invalid_normals'
     if iou is not None and float(iou) < float(min_iou):
         return False, f'low_iou:{float(iou):.3f}'
     return True, 'ok'

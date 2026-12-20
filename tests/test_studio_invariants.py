@@ -60,5 +60,42 @@ class StudioInvariantTests(unittest.TestCase):
         self.assertGreater(iou, 0.75)
 
 
+    def test_update_db_concurrent_rmw_preserves_all_writes(self):
+        import threading
+        def worker(idx):
+            def mut(db):
+                db.setdefault("projects", {})[f"p_{idx}"] = {"n": idx}
+            ss.update_db(mut)
+        threads = [threading.Thread(target=worker, args=(i,)) for i in range(12)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        loaded = ss.load_db()
+        for i in range(12):
+            self.assertEqual(loaded["projects"][f"p_{i}"]["n"], i)
+
+    def test_quality_gate_rejects_degenerate_and_duplicate_faces(self):
+        import trimesh
+        mdir = bb.OUT / "assets" / "models"
+        mdir.mkdir(parents=True, exist_ok=True)
+        good_rel = "assets/models/test_clean_box.glb"
+        trimesh.creation.box(extents=(1.0, 1.0, 1.0)).export(bb.OUT / good_rel)
+        self.assertEqual(bb._quality_gate(good_rel, 1000), (True, "ok"))
+        degen_rel = "assets/models/test_degen.glb"
+        v = np.array([[0, 0, 0], [1, 0, 0], [2, 0, 0], [0, 1, 1]], dtype=np.float64)
+        f = np.array([[0, 1, 2], [0, 1, 3]], dtype=np.int64)
+        trimesh.Trimesh(vertices=v, faces=f, process=False).export(bb.OUT / degen_rel)
+        ok_d, why_d = bb._quality_gate(degen_rel, 1000)
+        self.assertFalse(ok_d)
+        self.assertTrue(why_d.startswith("degenerate_faces:"))
+        dup_rel = "assets/models/test_dup.glb"
+        vd = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], dtype=np.float64)
+        fd = np.array([[0, 1, 2], [0, 2, 1], [0, 1, 3]], dtype=np.int64)
+        trimesh.Trimesh(vertices=vd, faces=fd, process=False).export(bb.OUT / dup_rel)
+        ok_u, why_u = bb._quality_gate(dup_rel, 1000)
+        self.assertFalse(ok_u)
+        self.assertTrue(why_u.startswith("duplicate_faces:"))
+
 if __name__ == "__main__":
     unittest.main()
