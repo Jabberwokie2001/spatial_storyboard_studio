@@ -240,7 +240,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _glb_abs = OUT / _glb_rel
                     _glb_abs.parent.mkdir(parents=True, exist_ok=True)
                     from llm_vocab import resolve_theme as _rt_vocab
-                    _tv = _rt_vocab(title_s + ' ' + notes_s)
+                    _ov = body.get('overrides') if isinstance(body.get('overrides'), dict) else None
+                    _tv = _rt_vocab(title_s + ' ' + notes_s, overrides=_ov)
                     _base_pr = (
                         'Write ONLY Python for headless Blender 4.x (bpy, bmesh, math, sys). '
                         'Clear the scene and design an original, multi-part 3D model with cohesive RGB Principled BSDF materials (hull, dark trim, glass, emissive glow — use numeric (r,g,b) tuples 0..1, never color name strings). '
