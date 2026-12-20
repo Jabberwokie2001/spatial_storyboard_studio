@@ -220,10 +220,13 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _glb_abs = OUT / _glb_rel
                     _glb_abs.parent.mkdir(parents=True, exist_ok=True)
                     _base_pr = (
-                        'Write ONLY a Python script for Blender 4.x headless using bpy and bmesh. '
-                        'Clear the scene, build ONE connected multi-part hard-surface 3D craft/prop using overlapping shared coordinates: fuselage centered at (0,0,0) spanning y=-2.2 nose to y=+2.0 tail, swept wings rooted inside x=+-0.25 (z=0.0) so they penetrate the fuselage, twin nacelles overlapping wing roots at x=+-0.65 y=+0.8, tail fins overlapping y=+1.5 z=+0.2, cockpit canopy at (0,-0.6,0.28), 2-segment bevels; NEVER use obj.copy() without bpy.context.collection.objects.link(obj) (prefer bpy.ops.mesh.primitive_cube_add/primitive_cylinder_add per part so every object is linked to ViewLayer), build buried angled armor slabs and tilted wedges partially intersecting the core hull, apply 2 BOOLEAN DIFFERENCE cutter boxes (solver="EXACT") to carve recessed intake slots and wing notches, delete the cutter objects, then select remaining mesh objects and bpy.ops.object.join() before export. Subject: '
-                        + (f'STENCIL LOCK: import base GLB {str((OUT / _pm.group(1)).resolve())} via bpy.ops.import_scene.gltf(filepath=...), keep its outer bounding box locked, and ONLY apply 2 BOOLEAN DIFFERENCE intake/notch cuts (solver="EXACT") + palette contrast. ' if (_req_tool == 'stencil-lock' and _pm and (OUT / _pm.group(1)).resolve().is_relative_to(OUT.resolve()) and (OUT / _pm.group(1)).resolve().is_file()) else '') + title_s + ' | ' + notes_s
-                        + f'. Produce between 400 and {_mt} triangles (no floating parts). Export GLB to sys.argv[-1] via bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format="GLB").'
+                        'Write ONLY Python for headless Blender 4.x (bpy, bmesh, math, sys). '
+                        'Clear the scene and design an original, multi-part 3D model with cohesive RGB Principled BSDF materials (hull, dark trim, glass, emissive glow — use numeric (r,g,b) tuples 0..1, never color name strings). '
+                        'Build connected parts using primitive add ops or bmesh, bevel key edges, join mesh objects, and export GLB to sys.argv[-1]. '
+                        'Subject: '
+                        + (f'STENCIL LOCK: import base GLB {str((OUT / _pm.group(1)).resolve())} via bpy.ops.import_scene.gltf(filepath=...), keep its outer bounds, and add cuts + color contrast. ' if (_req_tool == 'stencil-lock' and _pm and (OUT / _pm.group(1)).resolve().is_relative_to(OUT.resolve()) and (OUT / _pm.group(1)).resolve().is_file()) else '')
+                        + title_s + ' | ' + notes_s
+                        + f'. Target 400..{_mt} triangles.'
                     )
                     _code, _last_err, _ok = '', '', False
                     for _try in range(2):
