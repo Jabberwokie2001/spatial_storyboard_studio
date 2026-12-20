@@ -165,6 +165,46 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 _mt = max(1500, min(40000, int(body.get('max_tris', 12000) or 12000)))
                 _req_tool = str(body.get('tool', '') or '').strip().lower()
                 _stg = _req_tool if _req_tool in ('cleanup', 'attachments', 'zones', 'auto') else ('zones' if _req_tool == 'amber-zones' else ('cleanup' if any(w in blob for w in ('clean', 'island', 'float', 'weld', 'bridge', 'lint', 'solid')) else ('zones' if any(w in blob for w in ('crevice', 'paint', 'zone', 'color', 'contrast', 'ao', 'shade')) else ('attachments' if any(w in blob for w in ('top', 'detail', 'fin', 'attach', 'socket', 'greeble', 'marker')) else 'auto'))))
+                if _req_tool == 'blender-freeform':
+                    import re as _re_ff, subprocess as _sp, tempfile as _tf
+                    from iterative_mesh_step import _find_blender, _render_iso_preview
+                    _bl = _find_blender() or 'blender'
+                    _glb_rel = f'assets/models/{sid}.glb'
+                    _glb_abs = OUT / _glb_rel
+                    _glb_abs.parent.mkdir(parents=True, exist_ok=True)
+                    _base_pr = (
+                        'Write ONLY a Python script for Blender 4.x headless using bpy and bmesh. '
+                        'Clear the scene, build a detailed hard-surface 3D model (forward -Y, wings X, up Z) matching: '
+                        + title_s + ' | ' + notes_s
+                        + f'. Keep faces under {_mt}. Export GLB to sys.argv[-1] via bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format="GLB").'
+                    )
+                    _code, _last_err, _ok = '', '', False
+                    for _try in range(2):
+                        _ask = _base_pr if _try == 0 else (_base_pr + ' Previous script failed with stderr: ' + _last_err[-320:] + '. Fix it and output ONLY Python code.')
+                        _raw = ask_ollama(md, _ask)
+                        _m = _re_ff.search(r'```(?:python|py)?\s*(.*?)```', _raw, _re_ff.S | _re_ff.I)
+                        _code = (_m.group(1) if _m else _raw).strip()
+                        with _tf.TemporaryDirectory() as _td:
+                            _sp_py = pathlib.Path(_td) / f'{sid}.py'
+                            _sp_py.write_text(_code, encoding='utf-8')
+                            _pr = _sp.run([_bl, '--background', '--factory-startup', '--python', str(_sp_py), '--', str(_glb_abs)], capture_output=True, text=True, timeout=90, cwd=_td)
+                        if _pr.returncode == 0 and _glb_abs.is_file() and _glb_abs.stat().st_size > 0:
+                            _ok = True
+                            break
+                        _last_err = (_pr.stderr or _pr.stdout or f'rc={_pr.returncode}')[-500:]
+                    if not _ok:
+                        _ib = OUT / 'inbox' / 'failed'
+                        _ib.mkdir(parents=True, exist_ok=True)
+                        _pkt = {'sid': sid, 'project': str(body.get('project', '')), 'tool': _req_tool, 'title': title_s, 'notes': notes_s, 'max_tris': _mt, 'error': _last_err, 'script': _code}
+                        (_ib / f'{sid}.json').write_text(json.dumps(_pkt, indent=2) + '\n', encoding='utf-8')
+                        return self._json(422, {'ok': False, 'error': 'freeform_failed_logged_to_inbox', 'inbox': f'inbox/failed/{sid}.json', 'detail': _last_err[-180:]})
+                    import trimesh as _tm
+                    _loaded = _tm.load(_glb_abs, force='mesh')
+                    _mesh = _loaded if isinstance(_loaded, _tm.Trimesh) else _tm.util.concatenate(_loaded.dump())
+                    _img_rel = f'storyboard_exports/{sid}_iso.png'
+                    _render_iso_preview(_mesh, OUT / _img_rel, amber=('amber' in blob))
+                    _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Freeform') + ' [freeform]', 'img': _img_rel, 'txt': f'[GLB {len(_mesh.faces)} tris blender=True -> {_glb_rel}]', 'st': ''}
+                    return self._json(200, {'ok': True, 'next_node': _nxt})
                 if _req_tool in ('forge-flyer', 'forge-npc'):
                     import subprocess as _sp
                     from iterative_mesh_step import _find_blender
