@@ -192,10 +192,12 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                             import trimesh as _tm_chk
                             _ld_chk = _tm_chk.load(_glb_abs, force='mesh')
                             _m_chk = _ld_chk if isinstance(_ld_chk, _tm_chk.Trimesh) else _tm_chk.util.concatenate(_ld_chk.dump())
-                            if len(_m_chk.faces) >= 400:
+                            _parts = len(_m_chk.split(only_watertight=False))
+                            _ext = _m_chk.extents
+                            if len(_m_chk.faces) >= 400 and _parts >= 4 and float(_ext[0]) >= float(_ext[2]) * 1.4:
                                 _ok = True
                                 break
-                            _last_err = f'too_few_triangles:{len(_m_chk.faces)} (need >= 400 across distinct beveled parts)'
+                            _last_err = f'weak_structure:tris={len(_m_chk.faces)},parts={_parts},span_ratio={float(_ext[0])/max(float(_ext[2]),1e-4):.2f} (need >=400 tris, >=4 distinct parts, wingspan >= 1.4x height)'
                         else:
                             _last_err = (_pr.stderr or _pr.stdout or f'rc={_pr.returncode}')[-500:]
                     if not _ok:
@@ -291,7 +293,9 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 _proc = _sp.run([_bl, '--background', '--python', _sc, '--', _fam, '8', str(int(time.time()) % 9999), _od], capture_output=True, text=True, timeout=90)
                 if _proc.returncode != 0:
                     return self._json(500, {'ok': False, 'error': 'blender_generation_failed', 'detail': (_proc.stderr or '')[-240:]})
-                return self._json(200, {'ok': True, 'cards': [{'title': f'Forged 8 {_fam} models', 'text': f'Blender generated 8 {_fam} GLBs via bottom bar prompt.'}]})
+                _spngs = sorted(pathlib.Path(_od).rglob('*.png'), key=lambda x: x.stat().st_mtime, reverse=True)
+                _srel = (str(_spngs[0].relative_to(OUT)).replace('\\', '/') + f'?t={int(time.time())}') if _spngs else ''
+                return self._json(200, {'ok': True, 'cards': [{'title': f'Forged 8 {_fam} models', 'img': _srel, 'text': f'Blender generated 8 {_fam} GLBs via bottom bar prompt.'}]})
             pr = 'Concise architect. Context: ' + str(body.get('context', '')) + ' | Goal: ' + str(body.get('prompt', '')) + ' | Return ONLY a JSON array of 1 to 3 objects with keys title and text (under 240 chars each).'
             out = ask_ollama(md, pr)
             s, e = out.find('['), out.rfind(']')
