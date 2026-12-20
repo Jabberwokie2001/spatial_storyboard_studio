@@ -95,7 +95,7 @@ def _validate_freeform_ast(code: str) -> str:
         tree = _ast.parse(code)
     except SyntaxError as exc:
         return f'syntax_error:{exc.msg}'
-    allowed_mods = {'bpy', 'bmesh', 'math', 'mathutils', 'sys'}
+    allowed_mods = {'bpy', 'bmesh', 'math', 'mathutils', 'sys', 'llm_vocab'}
     banned_calls = {'open', 'eval', 'exec', 'compile', '__import__', 'input', 'getattr', 'setattr', 'delattr', 'globals', 'locals', 'vars', 'breakpoint'}
     for node in _ast.walk(tree):
         if isinstance(node, _ast.Import):
@@ -239,12 +239,15 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _glb_rel = f'assets/models/{sid}.glb'
                     _glb_abs = OUT / _glb_rel
                     _glb_abs.parent.mkdir(parents=True, exist_ok=True)
+                    from llm_vocab import resolve_theme as _rt_vocab
+                    _tv = _rt_vocab(title_s + ' ' + notes_s)
                     _base_pr = (
                         'Write ONLY Python for headless Blender 4.x (bpy, bmesh, math, sys). '
                         'Clear the scene and design an original, multi-part 3D model with cohesive RGB Principled BSDF materials (hull, dark trim, glass, emissive glow — use numeric (r,g,b) tuples 0..1, never color name strings). '
                         'Build connected parts using primitive add ops or bmesh, bevel key edges, join mesh objects, and export GLB to sys.argv[-1]. '
                         'Subject: '
                         + (f'STENCIL LOCK: import base GLB {str((OUT / _pm.group(1)).resolve())} via bpy.ops.import_scene.gltf(filepath=...), keep its outer bounds, and add cuts + color contrast. ' if (_req_tool == 'stencil-lock' and _pm and (OUT / _pm.group(1)).resolve().is_relative_to(OUT.resolve()) and (OUT / _pm.group(1)).resolve().is_file()) else '')
+                        + f"Archetype={_tv['archetype']} {_tv['spec']} Theme={_tv['color_theme']} {_tv['palette']} Shape={_tv['shape_theme']} {_tv['shape']}. "
                         + title_s + ' | ' + notes_s
                         + f'. Target 400..{_mt} triangles.'
                     )

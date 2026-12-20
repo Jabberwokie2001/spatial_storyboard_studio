@@ -97,5 +97,13 @@ class StudioInvariantTests(unittest.TestCase):
         self.assertFalse(ok_u)
         self.assertTrue(why_u.startswith("duplicate_faces:"))
 
+    def test_llm_vocab_resolve_theme_and_ast_allow(self):
+        import llm_vocab as lv
+        res = lv.resolve_theme("stealth needle interceptor with amber glow")
+        self.assertEqual(res["archetype"], "interceptor")
+        self.assertEqual(res["color_theme"], "limestone_amber")
+        self.assertEqual(len(res["palette"]["hull"]), 3)
+        self.assertEqual(ss._validate_freeform_ast("import llm_vocab\np = llm_vocab.palette('cryo')\n"), "")
+
 if __name__ == "__main__":
     unittest.main()
