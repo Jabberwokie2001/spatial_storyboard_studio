@@ -29,6 +29,17 @@ Built for game asset workflows (2D concept sheets, 8-direction pre-rendered spri
 - **Spawn & `Slice 4x2`:** Generate 8-asset contact sheets (`4` columns by `2` rows) for `tech`, `ufo`, `bio`, `cryo`, `desert`, or `volcanic` families and split them into 8 cards linked to their matching `.glb` paths.
 - **Per-card `Prep`, `3D`, and `Agent Step`:** Clean up a card's image (`Prep`), toggle an interactive preview on `.glb` cards (`3D`), or run an AST-gated step (`Agent Step`) with automatic failure logging to `out/inbox/failed/`.
 
+## Design Intent & Care
+This tool is built to stay calm, legible, and forgiving during long creative sessions:
+- **Explicit pacing:** Generation and prep steps run only when triggered—no surprise background daemons mutating files on disk.
+- **Non-destructive iteration:** Per-card `Prep` and `Slice 4x2` spawn child cards while keeping source assets untouched, and unresolved runs log to `out/inbox/failed/<sid>.json`.
+- **Plain error reporting:** Failed steps surface error details directly on the card note instead of stalling silently.
+- **Comfortable workspace controls:** Resizable drawers, adjustable opacity, `:focus-visible` outlines, `aria-label` attributes, and inline inputs support varied setups without forced pop-up dialogs.
+
+- **Compute & token efficiency:** Favor reusable offline recipes (`flyer_forge.py`, `npc_forge.py`, `llm_vocab.py`), small local models, and 2D sheet slicing before spending extra inference or GPU cycles.
+- **Human-in-the-loop pacing:** Keep deliberate checkpoints between steps so exploration stays legible, fast to fail softly, and easy to steer.
+- **Shared openly (`MIT`):** Published so others can reuse the scaffolding, customize visual assets and worlds at low cost, and build from working pieces instead of starting over—be safe and have fun.
+
 ## Running Tests
 ```powershell
 python tests/test_studio_invariants.py -v
