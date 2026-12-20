@@ -188,6 +188,33 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             out_p.parent.mkdir(parents=True, exist_ok=True)
             out_p.write_text(json.dumps(items, indent=2) + '\n', encoding='utf-8')
             return self._json(200, {'ok': True, 'count': len(items), 'path': str(out_p)})
+        if self.path == '/api/image_prep':
+            import numpy as _np_ip
+            from PIL import Image as _PIL_ip, ImageEnhance as _IE_ip
+            rel = str(body.get('img', '') or '').split('?', 1)[0].lstrip('/')
+            if not rel:
+                return self._json(400, {'ok': False, 'error': 'missing_img'})
+            src_f = (OUT / rel).resolve()
+            if not src_f.is_relative_to(OUT.resolve()) or not src_f.is_file():
+                return self._json(400, {'ok': False, 'error': 'invalid_img'})
+            thresh = max(0, min(250, int(body.get('threshold', 24) or 24)))
+            contrast = max(0.5, min(3.0, float(body.get('contrast', 1.25) or 1.25)))
+            im = _PIL_ip.open(src_f).convert('RGBA')
+            im = _IE_ip.Contrast(im).enhance(contrast)
+            arr = _np_ip.asarray(im, dtype=_np_ip.uint8).copy()
+            luma = (0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2])
+            bg = (arr[:, :, 3] < 16) | (luma < thresh)
+            arr[bg, 3] = 0
+            ys, xs = _np_ip.where(arr[:, :, 3] > 0)
+            out_im = _PIL_ip.fromarray(arr, mode='RGBA')
+            if len(xs) > 0 and len(ys) > 0:
+                pad = 4
+                out_im = out_im.crop((max(0, int(xs.min()) - pad), max(0, int(ys.min()) - pad), min(out_im.width, int(xs.max()) + pad + 1), min(out_im.height, int(ys.max()) + pad + 1)))
+            pdir = OUT / 'circle3_scratch'
+            pdir.mkdir(parents=True, exist_ok=True)
+            oname = f'prep_{int(time.time()) % 999999}.png'
+            out_im.save(pdir / oname)
+            return self._json(200, {'ok': True, 'img': f'circle3_scratch/{oname}', 'size': list(out_im.size)})
         if self.path == '/api/library_group':
             import re as _re_lib
             gname = str(body.get('group', '') or '').strip()
