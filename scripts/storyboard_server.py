@@ -224,8 +224,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _proc = _sp.run([_bl, '--background', '--python', _sc, '--', _fam, '8', _seed, str(_od)], capture_output=True, text=True, timeout=90)
                     if _proc.returncode != 0:
                         return self._json(500, {'ok': False, 'error': 'blender_forge_failed', 'detail': (_proc.stderr or '')[-240:]})
-                    _pngs = sorted(_od.glob('*.png'), key=lambda x: x.stat().st_mtime, reverse=True)
-                    _rel_png = str(_pngs[0].relative_to(OUT)).replace('\\', '/') if _pngs else ''
+                    _pngs = sorted(_od.rglob('*.png'), key=lambda x: x.stat().st_mtime, reverse=True)
+                    _rel_png = (str(_pngs[0].relative_to(OUT)).replace('\\', '/') + f'?t={_seed}') if _pngs else ''
                     _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': f'Forged 8 {_fam} ({_seed})', 'img': _rel_png, 'txt': f'{_req_tool} family={_fam} seed={_seed}', 'st': ''}
                     return self._json(200, {'ok': True, 'next_node': _nxt})
                 _raw_img = str(nd.get('img', '') or '')
