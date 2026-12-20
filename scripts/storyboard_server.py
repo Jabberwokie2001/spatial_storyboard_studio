@@ -69,6 +69,33 @@ def _jit_context(prompt_txt):
     max_c = max(matched_hubs.values(), default=0)
     gate = 'HOLD_HUB' if max_c >= 2 else 'AUTO_STAGE'
     return f'JIT_GATE={gate} max_callers={max_c} hubs={matched_hubs} tools={picked}'
+def _validate_freeform_ast(code: str) -> str:
+    import ast as _ast
+    try:
+        tree = _ast.parse(code)
+    except SyntaxError as exc:
+        return f'syntax_error:{exc.msg}'
+    allowed_mods = {'bpy', 'bmesh', 'math', 'mathutils', 'sys'}
+    banned_calls = {'open', 'eval', 'exec', 'compile', '__import__', 'input', 'getattr', 'setattr', 'delattr', 'globals', 'locals', 'vars', 'breakpoint'}
+    for node in _ast.walk(tree):
+        if isinstance(node, _ast.Import):
+            for alias in node.names:
+                if alias.name.split('.')[0] not in allowed_mods:
+                    return f'disallowed_import:{alias.name}'
+        elif isinstance(node, _ast.ImportFrom):
+            mod = (node.module or '').split('.')[0]
+            if node.level or mod not in allowed_mods:
+                return f'disallowed_import:{node.module}'
+        elif isinstance(node, _ast.Call) and isinstance(node.func, _ast.Name):
+            if node.func.id in banned_calls:
+                return f'disallowed_call:{node.func.id}'
+        elif isinstance(node, _ast.Attribute):
+            if node.attr.startswith('__') or node.attr in {'system', 'popen', 'Popen', 'run', 'unlink', 'rmdir', 'rmtree'}:
+                return f'disallowed_attr:{node.attr}'
+    if any(tok in code for tok in ('bpy.ops.wm.', 'bpy.ops.script.', 'bpy.ops.preferences.')):
+        return 'disallowed_bpy_operator'
+    return ''
+
 def ask_ollama(model, prompt):
     url = 'http://127.0.0.1' + ':11434/api/generate'
     data = json.dumps({'model': model, 'prompt': _jit_context(prompt) + '\n' + str(prompt), 'stream': False}).encode('utf-8')
@@ -184,6 +211,10 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                         _raw = ask_ollama(md, _ask)
                         _m = _re_ff.search(r'```(?:python|py)?\s*(.*?)```', _raw, _re_ff.S | _re_ff.I)
                         _code = (_m.group(1) if _m else _raw).strip()
+                        _ast_err = _validate_freeform_ast(_code)
+                        if _ast_err:
+                            _last_err = f'sandbox_rejected:{_ast_err}'
+                            continue
                         with _tf.TemporaryDirectory() as _td:
                             _sp_py = pathlib.Path(_td) / f'{sid}.py'
                             _sp_py.write_text(_code, encoding='utf-8')

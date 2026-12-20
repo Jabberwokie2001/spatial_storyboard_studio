@@ -20,18 +20,22 @@ def extract_mask(im: Image.Image) -> np.ndarray:
     dist = np.linalg.norm(rgb - bg, axis=2) / 1.732
     return dist >= 0.09
 
-def carve_visual_hull(masks: list[np.ndarray], yaws_deg: list[float], n: int = 32, min_votes: int | None = None) -> np.ndarray:
+def carve_visual_hull(masks: list[np.ndarray], yaws_deg: list[float], n: int = 32, min_votes: int | None = None, elev_rad: float = 0.45) -> np.ndarray:
     if min_votes is None:
         min_votes = max(1, len(masks) - 1) if len(masks) >= 4 else len(masks)
     lin = np.linspace(-1.0, 1.0, n, dtype=np.float32)
     gx, gy, gz = np.meshgrid(lin, lin, lin, indexing="ij")
+    ca, sa = float(np.cos(elev_rad)), float(np.sin(elev_rad))
     votes = np.zeros((n, n, n), dtype=np.int16)
     for mask, yaw in zip(masks, yaws_deg):
         h, w = mask.shape
         th = np.deg2rad(yaw)
-        rx = float(np.cos(th)) * gx + float(np.sin(th)) * gz
+        ct, st = float(np.cos(th)), float(np.sin(th))
+        rx = ct * gx + st * gz
+        rz = -st * gx + ct * gz
+        ry = ca * gy - sa * rz
         u = np.rint((rx * 0.5 + 0.5) * (w - 1)).astype(np.int32)
-        v = np.rint((0.5 - gy * 0.5) * (h - 1)).astype(np.int32)
+        v = np.rint((0.5 - ry * 0.5) * (h - 1)).astype(np.int32)
         inside = (u >= 0) & (u < w) & (v >= 0) & (v < h)
         hit = np.zeros((n, n, n), dtype=bool)
         hit[inside] = mask[v[inside], u[inside]] > 0
@@ -76,19 +80,23 @@ def surface_nets_mesh(occ: np.ndarray, span: float = 2.0) -> trimesh.Trimesh:
     trimesh.repair.fix_normals(mesh)
     return mesh
 
-def silhouette_iou(occ: np.ndarray, masks: list[np.ndarray], yaws_deg: list[float]) -> float:
+def silhouette_iou(occ: np.ndarray, masks: list[np.ndarray], yaws_deg: list[float], elev_rad: float = 0.45) -> float:
     lin = np.linspace(-1.0, 1.0, occ.shape[0], dtype=np.float32)
     pts = np.argwhere(occ)
     if len(pts) == 0:
         return 0.0
     x, y, z = lin[pts[:, 0]], lin[pts[:, 1]], lin[pts[:, 2]]
+    ca, sa = float(np.cos(elev_rad)), float(np.sin(elev_rad))
     scores = []
     for mask, yaw in zip(masks, yaws_deg):
         h, w = mask.shape
         th = np.deg2rad(yaw)
-        rx = float(np.cos(th)) * x + float(np.sin(th)) * z
+        ct, st = float(np.cos(th)), float(np.sin(th))
+        rx = ct * x + st * z
+        rz = -st * x + ct * z
+        ry = ca * y - sa * rz
         u = np.clip(np.rint((rx * 0.5 + 0.5) * (w - 1)).astype(np.int32), 0, w - 1)
-        v = np.clip(np.rint((0.5 - y * 0.5) * (h - 1)).astype(np.int32), 0, h - 1)
+        v = np.clip(np.rint((0.5 - ry * 0.5) * (h - 1)).astype(np.int32), 0, h - 1)
         proj = np.zeros((h, w), dtype=bool)
         proj[v, u] = True
         tgt = mask > 0
