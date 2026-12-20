@@ -1,4 +1,4 @@
-pillow
-numpy
-trimesh
-scipy
+pillow==13.0.0
+numpy==2.5.5
+trimesh==5.2.5
+scipy==1.18.1
