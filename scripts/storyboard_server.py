@@ -174,9 +174,9 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _glb_abs.parent.mkdir(parents=True, exist_ok=True)
                     _base_pr = (
                         'Write ONLY a Python script for Blender 4.x headless using bpy and bmesh. '
-                        'Clear the scene, build a detailed hard-surface 3D model (forward -Y, wings X, up Z) matching: '
+                        'Clear the scene, build a multi-part hard-surface 3D craft/prop (tapered fuselage, swept wings, tail fins, twin engine nacelles, cockpit canopy, 2-segment bevels; forward -Y, wings X, up Z) matching: '
                         + title_s + ' | ' + notes_s
-                        + f'. Keep faces under {_mt}. Export GLB to sys.argv[-1] via bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format="GLB").'
+                        + f'. Produce between 400 and {_mt} triangles (never a bare primitive cube). Export GLB to sys.argv[-1] via bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format="GLB").'
                     )
                     _code, _last_err, _ok = '', '', False
                     for _try in range(2):
@@ -189,9 +189,15 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                             _sp_py.write_text(_code, encoding='utf-8')
                             _pr = _sp.run([_bl, '--background', '--factory-startup', '--python', str(_sp_py), '--', str(_glb_abs)], capture_output=True, text=True, timeout=90, cwd=_td)
                         if _pr.returncode == 0 and _glb_abs.is_file() and _glb_abs.stat().st_size > 0:
-                            _ok = True
-                            break
-                        _last_err = (_pr.stderr or _pr.stdout or f'rc={_pr.returncode}')[-500:]
+                            import trimesh as _tm_chk
+                            _ld_chk = _tm_chk.load(_glb_abs, force='mesh')
+                            _m_chk = _ld_chk if isinstance(_ld_chk, _tm_chk.Trimesh) else _tm_chk.util.concatenate(_ld_chk.dump())
+                            if len(_m_chk.faces) >= 400:
+                                _ok = True
+                                break
+                            _last_err = f'too_few_triangles:{len(_m_chk.faces)} (need >= 400 across distinct beveled parts)'
+                        else:
+                            _last_err = (_pr.stderr or _pr.stdout or f'rc={_pr.returncode}')[-500:]
                     if not _ok:
                         _ib = OUT / 'inbox' / 'failed'
                         _ib.mkdir(parents=True, exist_ok=True)
