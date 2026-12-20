@@ -174,9 +174,9 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _glb_abs.parent.mkdir(parents=True, exist_ok=True)
                     _base_pr = (
                         'Write ONLY a Python script for Blender 4.x headless using bpy and bmesh. '
-                        'Clear the scene, build a multi-part hard-surface 3D craft/prop (tapered fuselage, swept wings, tail fins, twin engine nacelles, cockpit canopy, 2-segment bevels; forward -Y, wings X, up Z) matching: '
+                        'Clear the scene, build ONE connected multi-part hard-surface 3D craft/prop using overlapping shared coordinates: fuselage centered at (0,0,0) spanning y=-2.2 nose to y=+2.0 tail, swept wings rooted inside x=+-0.25 (z=0.0) so they penetrate the fuselage, twin nacelles overlapping wing roots at x=+-0.65 y=+0.8, tail fins overlapping y=+1.5 z=+0.2, cockpit canopy at (0,-0.6,0.28), 2-segment bevels, select all mesh objects and bpy.ops.object.join() before export. Subject: '
                         + title_s + ' | ' + notes_s
-                        + f'. Produce between 400 and {_mt} triangles (never a bare primitive cube). Export GLB to sys.argv[-1] via bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format="GLB").'
+                        + f'. Produce between 400 and {_mt} triangles (no floating parts). Export GLB to sys.argv[-1] via bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format="GLB").'
                     )
                     _code, _last_err, _ok = '', '', False
                     for _try in range(2):
