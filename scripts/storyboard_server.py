@@ -136,6 +136,16 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
     def do_GET(self):
+        if self.path.split('?', 1)[0] == '/api/library':
+            import re as _re_lib
+            lib_root = OUT / 'library'
+            lib_root.mkdir(parents=True, exist_ok=True)
+            groups = {}
+            for d in sorted(lib_root.iterdir()):
+                if d.is_dir() and not d.is_symlink() and _re_lib.match(r'^[A-Za-z0-9_-]{1,40}$', d.name):
+                    files = [f'library/{d.name}/{f.name}' for f in sorted(d.iterdir()) if f.is_file() and f.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp', '.glb')]
+                    groups[d.name] = files
+            return self._json(200, {'ok': True, 'root': 'library', 'groups': groups})
         u = urllib.parse.urlparse(self.path)
         if u.path == '/api/state':
             proj = urllib.parse.parse_qs(u.query).get('project', ['sky_mmo'])[0]
@@ -178,6 +188,16 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             out_p.parent.mkdir(parents=True, exist_ok=True)
             out_p.write_text(json.dumps(items, indent=2) + '\n', encoding='utf-8')
             return self._json(200, {'ok': True, 'count': len(items), 'path': str(out_p)})
+        if self.path == '/api/library_group':
+            import re as _re_lib
+            gname = str(body.get('group', '') or '').strip()
+            if not _re_lib.match(r'^[A-Za-z0-9_-]{1,40}$', gname):
+                return self._json(400, {'ok': False, 'error': 'invalid_group'})
+            target = (OUT / 'library' / gname).resolve()
+            if not target.is_relative_to((OUT / 'library').resolve()):
+                return self._json(400, {'ok': False, 'error': 'invalid_group'})
+            target.mkdir(parents=True, exist_ok=True)
+            return self._json(200, {'ok': True, 'group': gname})
         if self.path == '/api/state':
             def _mut(db):
                 db.setdefault('projects', {})[body.get('project', 'sky_mmo')] = body.get('state', {})
