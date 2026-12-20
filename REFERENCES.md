@@ -1,0 +1,21 @@
+﻿# References & Acknowledgements
+
+## Open-Source Stack & Tooling
+- **Pillow** (`pillow==13.0.0`): 2D image slicing, alpha thresholding, contrast enhancement, and sheet export.
+- **NumPy** (`numpy==2.5.5`): Vectorized silhouette masks, elevation-pitched projection math (`elev_rad = 0.45`), and mesh metrics.
+- **Trimesh** (`trimesh==5.2.5`): GLB loading/export, bounding-box checks, connected-component counts, and degenerate/duplicate face validation.
+- **SciPy** (`scipy==1.18.1`): Scientific and spatial support utilities.
+- **Blender** (`bpy` / `bmesh`): Headless procedural asset generation (`flyer_forge.py`, `npc_forge.py`) and AST-validated freeform script execution.
+
+## Academic, Technical & Design References
+- **Jinzhe Li, Yuan Wu, and Yi Chang** — *Harness Engineering for LLM Agents: A Survey of Harness Component Taxonomy, Evaluation, and Model–Harness Coevolution* (CC BY 4.0): separation of external verification gates, bounded retry loops, and failure trace packets (`out/inbox/failed/<sid>.json`).
+- **Taylor Mullen and Christian Gunderman** (Sept. 9, 2026) — *The Anatomy of Harness Engineering: How to Evaluate, Iterate, and Guard AI Coding Agents*: behavioral guideposts and regression invariants (`tests/test_studio_invariants.py`).
+- **Kristen M. Edwards, Maxwell Bauer, Claire Jacquillat, A. John Hart, and Faez Ahmed** (March 2026, `arXiv:2604.09633v1`) — *Agentic AI in Engineering and Manufacturing: Industry Perspectives on Utility, Adoption, Challenges, and Opportunities*: tool orchestration and auditability across CAD/3D workflows.
+- **Cascade Institute** (Royal Roads University, https://cascadeinstitute.org): framing for interconnected polycrisis shocks and cascading system pressures.
+- **Canvas & Editor Design References**: Excalidraw (https://excalidraw.com), tldraw, Bevy (https://bevyengine.org), and Fyrox (https://fyrox.rs).
+
+## Community & Creator Inspiration (X.com / Web)
+- **Thariq Shihipar** (`@trq212`, https://thariq.io) — agentic game and workflow iteration inspiration (recalled in project notes as assisting xQc on stream).
+- **Daniel White** (`@dwhitedesign`, X.com) — direct visual and design inspiration.
+- **Om Patel** (`@om_patel5`, X.com) — direct workflow and tooling inspiration.
+- **Kinvert** (`@KinvertOG`, X.com) — direct inspiration.
