@@ -165,7 +165,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 _mt = max(1500, min(40000, int(body.get('max_tris', 12000) or 12000)))
                 _req_tool = str(body.get('tool', '') or '').strip().lower()
                 _stg = _req_tool if _req_tool in ('cleanup', 'attachments', 'zones', 'auto') else ('zones' if _req_tool == 'amber-zones' else ('cleanup' if any(w in blob for w in ('clean', 'island', 'float', 'weld', 'bridge', 'lint', 'solid')) else ('zones' if any(w in blob for w in ('crevice', 'paint', 'zone', 'color', 'contrast', 'ao', 'shade')) else ('attachments' if any(w in blob for w in ('top', 'detail', 'fin', 'attach', 'socket', 'greeble', 'marker')) else 'auto'))))
-                if _req_tool == 'blender-freeform':
+                if _req_tool in ('blender-freeform', 'stencil-lock'):
                     import re as _re_ff, subprocess as _sp, tempfile as _tf
                     from iterative_mesh_step import _find_blender, _render_iso_preview
                     _bl = _find_blender() or 'blender'
@@ -174,8 +174,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _glb_abs.parent.mkdir(parents=True, exist_ok=True)
                     _base_pr = (
                         'Write ONLY a Python script for Blender 4.x headless using bpy and bmesh. '
-                        'Clear the scene, build ONE connected multi-part hard-surface 3D craft/prop using overlapping shared coordinates: fuselage centered at (0,0,0) spanning y=-2.2 nose to y=+2.0 tail, swept wings rooted inside x=+-0.25 (z=0.0) so they penetrate the fuselage, twin nacelles overlapping wing roots at x=+-0.65 y=+0.8, tail fins overlapping y=+1.5 z=+0.2, cockpit canopy at (0,-0.6,0.28), 2-segment bevels; NEVER use obj.copy() without bpy.context.collection.objects.link(obj) (prefer bpy.ops.mesh.primitive_cube_add/primitive_cylinder_add per part so every object is linked to ViewLayer), then select all mesh objects and bpy.ops.object.join() before export. Subject: '
-                        + title_s + ' | ' + notes_s
+                        'Clear the scene, build ONE connected multi-part hard-surface 3D craft/prop using overlapping shared coordinates: fuselage centered at (0,0,0) spanning y=-2.2 nose to y=+2.0 tail, swept wings rooted inside x=+-0.25 (z=0.0) so they penetrate the fuselage, twin nacelles overlapping wing roots at x=+-0.65 y=+0.8, tail fins overlapping y=+1.5 z=+0.2, cockpit canopy at (0,-0.6,0.28), 2-segment bevels; NEVER use obj.copy() without bpy.context.collection.objects.link(obj) (prefer bpy.ops.mesh.primitive_cube_add/primitive_cylinder_add per part so every object is linked to ViewLayer), build buried angled armor slabs and tilted wedges partially intersecting the core hull, apply 2 BOOLEAN DIFFERENCE cutter boxes (solver="EXACT") to carve recessed intake slots and wing notches, delete the cutter objects, then select remaining mesh objects and bpy.ops.object.join() before export. Subject: '
+                        + (f'STENCIL LOCK: import base GLB {str((OUT / _pm.group(1)).resolve())} via bpy.ops.import_scene.gltf(filepath=...), keep its outer bounding box locked, and ONLY apply 2 BOOLEAN DIFFERENCE intake/notch cuts (solver="EXACT") + palette contrast. ' if (_req_tool == 'stencil-lock' and _pm and (OUT / _pm.group(1)).resolve().is_relative_to(OUT.resolve()) and (OUT / _pm.group(1)).resolve().is_file()) else '') + title_s + ' | ' + notes_s
                         + f'. Produce between 400 and {_mt} triangles (no floating parts). Export GLB to sys.argv[-1] via bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format="GLB").'
                     )
                     _code, _last_err, _ok = '', '', False
