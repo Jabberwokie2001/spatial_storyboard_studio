@@ -1,4 +1,4 @@
-import os as _os, pathlib as _pl
+﻿import os as _os, pathlib as _pl
 STUDIO_ROOT = _pl.Path(_os.environ.get('STUDIO_ROOT', str(_pl.Path(__file__).resolve().parent.parent)))
 import pathlib
 import base64, contextlib, http.server, json, os, socketserver, sys, time, urllib.parse, urllib.request
@@ -96,6 +96,18 @@ def _write_glb_sidecar(glb_path: pathlib.Path, meta: dict) -> pathlib.Path:
     sp = glb_path.with_suffix('.meta.json')
     sp.write_text(json.dumps(rec, indent=2, sort_keys=True), encoding='utf-8')
     return sp
+
+def normalize_blender4_script(src: str) -> str:
+    for old, new in (
+        ("inputs['Transmission']", "inputs['Transmission Weight']"),
+        ('inputs["Transmission"]', 'inputs["Transmission Weight"]'),
+        ("inputs['Emission']", "inputs['Emission Color']"),
+        ('inputs["Emission"]', 'inputs["Emission Color"]'),
+        ("export_format='GLTF_EMBEDDED'", "export_format='GLB'"),
+        ('export_format="GLTF_EMBEDDED"', 'export_format="GLB"'),
+    ):
+        src = src.replace(old, new)
+    return src
 
 def _validate_freeform_ast(code: str) -> str:
     import ast as _ast
@@ -279,7 +291,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _tv = _rt_vocab(title_s + ' ' + notes_s, overrides=_ov)
                     _base_pr = (
                         'Write ONLY Python for headless Blender 4.x (bpy, bmesh, math, sys). '
-                        'Clear the scene and design an original, multi-part 3D model with cohesive RGB Principled BSDF materials (hull, dark trim, glass, emissive glow — use numeric (r,g,b) tuples 0..1, never color name strings). '
+                        'Clear the scene and design an original, multi-part 3D model with cohesive RGB Principled BSDF materials (hull, dark trim, glass, emissive glow â€” use numeric (r,g,b) tuples 0..1, never color name strings). '
                         'Build connected parts using primitive add ops or bmesh, bevel key edges, join mesh objects, and export GLB to sys.argv[-1]. '
                         'Subject: '
                         + (f'STENCIL LOCK: import base GLB {str((OUT / _pm.group(1)).resolve())} via bpy.ops.import_scene.gltf(filepath=...), keep its outer bounds, and add cuts + color contrast. ' if (_req_tool == 'stencil-lock' and _pm and (OUT / _pm.group(1)).resolve().is_relative_to(OUT.resolve()) and (OUT / _pm.group(1)).resolve().is_file()) else '')
@@ -293,6 +305,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                         _raw = ask_ollama(md, _ask)
                         _m = _re_ff.search(r'```(?:python|py)?\s*(.*?)```', _raw, _re_ff.S | _re_ff.I)
                         _code = (_m.group(1) if _m else _raw).strip()
+                        _code = normalize_blender4_script(_code)
                         _ast_err = _validate_freeform_ast(_code)
                         if _ast_err:
                             _last_err = f'sandbox_rejected:{_ast_err}'
@@ -307,7 +320,11 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                             _m_chk = _ld_chk if isinstance(_ld_chk, _tm_chk.Trimesh) else _tm_chk.util.concatenate(_ld_chk.dump())
                             _parts = len(_m_chk.split(only_watertight=False))
                             _ext = _m_chk.extents
-                            if len(_m_chk.faces) >= 400 and _parts >= 4 and float(_ext[0]) >= float(_ext[2]) * 1.4:
+                            import numpy as _np_chk
+                            _nrm_ok = bool(_np_chk.all(_np_chk.isfinite(_m_chk.face_normals)))
+                            _deg_n = int(_np_chk.sum(_np_chk.asarray(_m_chk.area_faces, dtype=_np_chk.float64) <= 1e-12))
+                            _dup_n = int(len(_m_chk.faces) - len(_np_chk.unique(_np_chk.sort(_np_chk.asarray(_m_chk.faces), axis=1), axis=0)))
+                            if len(_m_chk.faces) > 0 and _nrm_ok and _deg_n == 0 and _dup_n == 0 and float(_ext.min()) > 1e-4:
                                 _write_glb_sidecar(_glb_abs, {'tool': _req_tool, 'model': md, 'overrides': _ov, 'triangles': int(len(_m_chk.faces)), 'parts': int(_parts)})
                                 _ok = True
                                 break
@@ -418,6 +435,6 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
         self._json(404, {'error': 'unknown endpoint'})
 socketserver.ThreadingTCPServer.allow_reuse_address = True
 if __name__ == '__main__':
-    print('STORYBOARD_SERVER_READY | port=8090', flush=True)
-    with socketserver.ThreadingTCPServer(('127.0.0.1', 8090), StoryboardHandler) as httpd:
+    print('STORYBOARD_SERVER_READY | port=8091', flush=True)
+    with socketserver.ThreadingTCPServer(('127.0.0.1', 8091), StoryboardHandler) as httpd:
         httpd.serve_forever()
