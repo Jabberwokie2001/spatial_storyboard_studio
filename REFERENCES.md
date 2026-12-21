@@ -15,6 +15,7 @@
 - **Canvas & Editor Design References**: Excalidraw (https://excalidraw.com), tldraw, Bevy (https://bevyengine.org), and Fyrox (https://fyrox.rs).
 
 ## Community & Creator Inspiration (X.com / Web)
+- **Dr. Kostas Georgiou** (`drkostas`) — open-source 3D verification, mesh soundness, and local-model orchestration patterns (`3d-review`, `3d-base`, `3d-card`, and `ditto-code`).
 - **Thariq Shihipar** (`@trq212`, https://thariq.io) — agentic game and workflow iteration inspiration (recalled in project notes as assisting xQc on stream).
 - **Daniel White** (`@dwhitedesign`, X.com) — direct visual and design inspiration.
 - **Om Patel** (`@om_patel5`, X.com) — direct workflow and tooling inspiration.
