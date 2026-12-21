@@ -268,7 +268,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             blob = (title_s + ' ' + notes_s).lower()
             sid = 'step_' + str(int(time.time() * 1000) % 1000000)
             img_rel, extra = '', ''
-            if any(k in blob for k in ('3d', 'mesh', 'triangle', 'fidelity', 'glb', 'model', 'hull')):
+            _explicit_tool = str(body.get('tool', '') or '').strip().lower() not in ('', 'auto')
+            if _explicit_tool or any(k in blob for k in ('3d', 'mesh', 'triangle', 'fidelity', 'glb', 'model', 'hull')):
                 import sys as _sys
                 _sdir = str(APP_ROOT / 'scripts')
                 if _sdir not in _sys.path:
@@ -373,7 +374,27 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                         _cdir = OUT / 'circle3_scratch'
                         _cdir.mkdir(parents=True, exist_ok=True)
                         _cname = f'{sid}_crop.png'
-                        _im.crop((int(_cw * 0.78), 0, _cw, _ch)).save(_cdir / _cname)
+                        import numpy as _np_cr
+                        _arr = _np_cr.asarray(_im, dtype=_np_cr.float32)
+                        _corners = _np_cr.concatenate([_arr[:8, :8, :3].reshape(-1, 3), _arr[:8, -8:, :3].reshape(-1, 3), _arr[-8:, :8, :3].reshape(-1, 3), _arr[-8:, -8:, :3].reshape(-1, 3)], axis=0)
+                        _bg = _np_cr.median(_corners, axis=0)
+                        _fg = (_arr[:, :, 3] > 24) & (_np_cr.linalg.norm(_arr[:, :, :3] - _bg, axis=2) > 22.0)
+                        _cols = _np_cr.where(_fg.sum(axis=0) >= max(3, int(_ch * 0.015)))[0]
+                        _spans = []
+                        for _x in _cols:
+                            if not _spans or int(_x) - _spans[-1][1] > max(6, int(_cw * 0.01)):
+                                _spans.append([int(_x), int(_x)])
+                            else:
+                                _spans[-1][1] = int(_x)
+                        _spans = [s for s in _spans if (s[1] - s[0]) >= max(16, int(_cw * 0.03))]
+                        if _spans:
+                            _x0, _x1 = max(0, _spans[-1][0] - 6), min(_cw, _spans[-1][1] + 7)
+                            _ys = _np_cr.where(_fg[:, _x0:_x1].any(axis=1))[0]
+                            _y0 = max(0, int(_ys.min()) - 6) if len(_ys) else 0
+                            _y1 = min(_ch, int(_ys.max()) + 7) if len(_ys) else _ch
+                            _im.crop((_x0, _y0, _x1, _y1)).save(_cdir / _cname)
+                        else:
+                            _im.crop((int(_cw * 0.78), 0, _cw, _ch)).save(_cdir / _cname)
                         _img_arg = f'circle3_scratch/{_cname}'
                 _use_amber = ('amber' in blob) or (_req_tool == 'amber-zones')
                 try:
