@@ -290,12 +290,25 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     from llm_vocab import resolve_theme as _rt_vocab
                     _ov = body.get('overrides') if isinstance(body.get('overrides'), dict) else None
                     _tv = _rt_vocab(title_s + ' ' + notes_s, overrides=_ov)
+                    _seed_glb_abs = None
+                    if _req_tool == 'stencil-lock' and _pm:
+                        _cand = (OUT / _pm.group(1)).resolve()
+                        if _cand.is_relative_to(OUT.resolve()) and _cand.is_file():
+                            _seed_glb_abs = _cand
+                    elif _req_tool == 'blender-freeform' and _img_arg:
+                        try:
+                            from iterative_mesh_step import build_iterative_step as _bis_seed
+                            _sr = _bis_seed(f'{sid}_seed', img_rel=_img_arg, stage='auto')
+                            if _sr.get('glb') and (OUT / _sr['glb']).is_file():
+                                _seed_glb_abs = (OUT / _sr['glb']).resolve()
+                        except Exception:
+                            _seed_glb_abs = None
                     _base_pr = (
                         'Write ONLY Python for headless Blender 4.x (bpy, bmesh, math, sys). '
                         'Clear the scene and design an original, multi-part 3D model with cohesive RGB Principled BSDF materials (hull, dark trim, glass, emissive glow â€” use numeric (r,g,b) tuples 0..1, never color name strings). '
                         'Build connected parts using primitive add ops or bmesh, bevel key edges, join mesh objects, and export GLB to sys.argv[-1]. '
                         'Subject: '
-                        + (f'STENCIL LOCK: import base GLB {str((OUT / _pm.group(1)).resolve())} via bpy.ops.import_scene.gltf(filepath=...), keep its outer bounds, and add cuts + color contrast. ' if (_req_tool == 'stencil-lock' and _pm and (OUT / _pm.group(1)).resolve().is_relative_to(OUT.resolve()) and (OUT / _pm.group(1)).resolve().is_file()) else '')
+                        + (f'SEED BASE: import base GLB {str(_seed_glb_abs)} via bpy.ops.import_scene.gltf(filepath=...), keep its outer silhouette bounds, and refine parts + materials. ' if _seed_glb_abs else '')
                         + f"Archetype={_tv['archetype']} {_tv['spec']} Theme={_tv['color_theme']} {_tv['palette']} Shape={_tv['shape_theme']} {_tv['shape']}. "
                         + title_s + ' | ' + notes_s
                         + f'. Target 400..{_mt} triangles.'
@@ -344,6 +357,25 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _img_rel = f'storyboard_exports/{sid}_iso.png'
                     _render_iso_preview(_mesh, OUT / _img_rel, amber=('amber' in blob))
                     _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Freeform') + ' [freeform]', 'img': _img_rel, 'txt': f'[GLB {len(_mesh.faces)} tris blender=True -> {_glb_rel}]', 'st': ''}
+                    return self._json(200, {'ok': True, 'next_node': _nxt})
+                if _req_tool == 'sprite-8dir':
+                    from iterative_mesh_step import bake_8dir_strip as _b8, build_iterative_step as _bis8
+                    _grel = _pm.group(1) if _pm else ''
+                    if not _grel and _img_arg:
+                        _grel = str(_bis8(f'{sid}_src', img_rel=_img_arg, stage='auto').get('glb', ''))
+                    if not _grel:
+                        return self._json(422, {'ok': False, 'error': 'missing_glb_or_img'})
+                    _strip_rel = _b8(_grel, out_name=f'turntable8_{sid}.png', amber=('amber' in blob))
+                    _ascii = ''
+                    try:
+                        from PIL import Image as _ImA
+                        _im_a = _ImA.open(OUT / _strip_rel).convert('L').resize((32, 8))
+                        _ramp = ' .:-=+*#%@'
+                        _px = list(_im_a.getdata())
+                        _ascii = '\n'.join(''.join(_ramp[min(9, v * 10 // 256)] for v in _px[r*32:(r+1)*32]) for r in range(8))
+                    except Exception:
+                        pass
+                    _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Asset') + ' [8dir+ascii]', 'img': _strip_rel, 'txt': f'8-dir strip -> {_strip_rel} (from {_grel})\n{_ascii}', 'st': ''}
                     return self._json(200, {'ok': True, 'next_node': _nxt})
                 if _req_tool in ('forge-flyer', 'forge-npc'):
                     import subprocess as _sp
