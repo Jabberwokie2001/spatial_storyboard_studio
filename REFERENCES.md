@@ -8,6 +8,8 @@
 - **Blender** (`bpy` / `bmesh`): Headless procedural asset generation (`flyer_forge.py`, `npc_forge.py`) and AST-validated freeform script execution.
 
 ## Academic, Technical & Design References
+- **Konstantinos Georgiou, Maofeng Tang, and Hairong Qi** (ECCV 2026, `arXiv:2606.31201`) — *ExPLoRe: Expert Patch-Level Loss Routing for Multi-Objective Masked Image Modeling* (https://arxiv.org, `aicip/ExPLoRe`): Soft-MoE dispatch weights repurposed as learned per-patch loss coefficients via loss-coupling.
+- **Maofeng Tang, Andrei Cozma, Konstantinos Georgiou, and Hairong Qi** (NeurIPS 2023) — *Cross-Scale MAE: A Tale of Multi-Scale Exploitation in Remote Sensing* (https://openreview.net, `aicip/Cross-Scale-MAE`): multi-scale augmentation and cross-scale consistency constraints for self-supervised vision pretraining.
 - **Jinzhe Li, Yuan Wu, and Yi Chang** — *Harness Engineering for LLM Agents: A Survey of Harness Component Taxonomy, Evaluation, and Model–Harness Coevolution* (CC BY 4.0): separation of external verification gates, bounded retry loops, and failure trace packets (`out/inbox/failed/<sid>.json`).
 - **Taylor Mullen and Christian Gunderman** (Sept. 9, 2026) — *The Anatomy of Harness Engineering: How to Evaluate, Iterate, and Guard AI Coding Agents*: behavioral guideposts and regression invariants (`tests/test_studio_invariants.py`).
 - **Kristen M. Edwards, Maxwell Bauer, Claire Jacquillat, A. John Hart, and Faez Ahmed** (March 2026, `arXiv:2604.09633v1`) — *Agentic AI in Engineering and Manufacturing: Industry Perspectives on Utility, Adoption, Challenges, and Opportunities*: tool orchestration and auditability across CAD/3D workflows.
