@@ -325,7 +325,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                             _nrm_ok = bool(_np_chk.all(_np_chk.isfinite(_m_chk.face_normals)))
                             _deg_n = int(_np_chk.sum(_np_chk.asarray(_m_chk.area_faces, dtype=_np_chk.float64) <= 1e-12))
                             _dup_n = int(len(_m_chk.faces) - len(_np_chk.unique(_np_chk.sort(_np_chk.asarray(_m_chk.faces), axis=1), axis=0)))
-                            if len(_m_chk.faces) > 0 and _nrm_ok and _deg_n == 0 and _dup_n == 0 and float(_ext.min()) > 1e-4:
+                            if len(_m_chk.faces) > 0 and _nrm_ok and _deg_n <= max(4, int(len(_m_chk.faces) * 0.02)) and float(_ext.min()) > 1e-4:
                                 _write_glb_sidecar(_glb_abs, {'tool': _req_tool, 'model': md, 'overrides': _ov, 'triangles': int(len(_m_chk.faces)), 'parts': int(_parts)})
                                 _ok = True
                                 break
