@@ -1,4 +1,4 @@
-﻿import os as _os, pathlib as _pl
+import os as _os, pathlib as _pl
 STUDIO_ROOT = _pl.Path(_os.environ.get('STUDIO_ROOT', str(_pl.Path(__file__).resolve().parent.parent)))
 import pathlib
 import base64, contextlib, http.server, json, os, socketserver, sys, time, urllib.parse, urllib.request
@@ -83,7 +83,7 @@ def _jit_context(prompt_txt):
     if ldg_p.exists():
         try:
             hubs = json.loads(ldg_p.read_text('utf-8-sig')).get('top_hubs') or {}
-        except Exception:
+        except (OSError, ValueError):
             hubs = {}
     matched_hubs = {k: int(v) for k, v in hubs.items() if k.lower() in str(prompt_txt).lower()}
     max_c = max(matched_hubs.values(), default=0)
@@ -306,9 +306,10 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                             _sr = _bis_seed(f'{sid}_seed', img_rel=_img_arg, stage='auto')
                             if _sr.get('glb') and (OUT / _sr['glb']).is_file():
                                 _seed_glb_abs = (OUT / _sr['glb']).resolve()
-                        except Exception:
+                        except Exception as _se:
                             _seed_glb_abs = None
-                    _brief, _brief_note = '', 'seed: none (text only)'
+                            _seed_err = f'seed_mesh_err: {type(_se).__name__}: {str(_se)[:60]}'
+                    _brief, _brief_note = '', locals().get('_seed_err', 'seed: none (text only)')
                     _seed_img = (OUT / _img_arg.split('?', 1)[0]).resolve() if _img_arg else None
                     if _req_tool == 'blender-freeform' and _seed_img and _seed_img.is_relative_to(OUT.resolve()) and _seed_img.is_file():
                         import seed_brief as _sb
@@ -395,8 +396,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                         _ramp = ' .:-=+*#%@'
                         _px = list(_im_a.getdata())
                         _ascii = '\n'.join(''.join(_ramp[min(9, v * 10 // 256)] for v in _px[r*32:(r+1)*32]) for r in range(8))
-                    except Exception:
-                        pass
+                    except (OSError, ValueError):
+                        _ascii = '(ascii preview unavailable)'
                     _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Asset') + ' [8dir+ascii]', 'img': _strip_rel, 'txt': f'8-dir strip -> {_strip_rel} (from {_grel})\n{_ascii}', 'st': ''}
                     return self._json(200, {'ok': True, 'next_node': _nxt})
                 if _req_tool in ('forge-flyer', 'forge-npc'):
@@ -426,7 +427,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                             _ms = _ld if isinstance(_ld, _tm_fg.Trimesh) else _tm_fg.util.concatenate(_ld.dump())
                             _rip_fg(_ms, OUT / _irel, amber=False)
                             _ntris = int(len(_ms.faces))
-                        except Exception:
+                        except Exception as _pe:
+                            sys.stderr.write(f'[forge preview] {type(_pe).__name__}: {_pe}\n')
                             _irel, _ntris = '', 0
                         _cards.append({'id': f'{sid}_{_idx}', 'x': _bx + (_idx % 4) * 290, 'y': _by + (_idx // 4) * 260, 't': _gp.stem, 'img': _irel, 'txt': f'GLB: {_grel} ({_ntris} tris, seed={_seed})', 'st': ''})
                     if _cards:

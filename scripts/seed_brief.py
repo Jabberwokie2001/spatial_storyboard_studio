@@ -1,4 +1,4 @@
-﻿"""Turn a 2D seed image into facts the code model can build from."""
+"""Turn a 2D seed image into facts the code model can build from."""
 import base64, io, json
 import numpy as np
 import trimesh

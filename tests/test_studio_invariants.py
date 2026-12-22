@@ -1,4 +1,4 @@
-﻿import os, pathlib, sys, tempfile, unittest
+import os, pathlib, sys, tempfile, unittest
 import numpy as np
 
 os.environ.setdefault("STUDIO_ROOT", tempfile.mkdtemp(prefix="studio_test_"))
@@ -116,6 +116,26 @@ class StudioInvariantTests(unittest.TestCase):
         self.assertEqual(data["sha256"], hashlib.sha256(b"glb-test-payload").hexdigest())
         self.assertEqual(data["triangles"], 420)
         self.assertEqual(data["parts"], 5)
+
+    def test_seed_brief_palette_b64_and_colored_glb(self):
+        import base64, trimesh
+        from PIL import Image
+        import seed_brief as sb
+        with tempfile.TemporaryDirectory() as td:
+            img_p = pathlib.Path(td) / "seed.png"
+            im = Image.new("RGBA", (32, 32), (255, 255, 255, 255))
+            for x in range(10, 22):
+                for y in range(10, 22):
+                    im.putpixel((x, y), (200, 40, 20, 255))
+            im.save(img_p)
+            pal = sb.palette(img_p, n=2)
+            self.assertTrue(len(pal) >= 1 and len(pal[0]) == 3)
+            self.assertTrue(base64.b64decode(sb.png_b64(img_p)).startswith(b"\x89PNG"))
+            glb_p = pathlib.Path(td) / "box.glb"
+            box = trimesh.creation.box(extents=(1.0, 2.0, 3.0))
+            box.export(glb_p)
+            loaded = sb.load_colored(glb_p)
+            self.assertEqual(len(loaded.faces), len(box.faces))
 
 if __name__ == "__main__":
     unittest.main()

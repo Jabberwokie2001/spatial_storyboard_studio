@@ -1,4 +1,4 @@
-﻿ARCHETYPES = {
+ARCHETYPES = {
     "interceptor": {"span": 2.6, "length": 3.4, "height": 0.75, "parts": ["fuselage", "swept_wings", "twin_tails", "canopy", "nacelles"]},
     "heavy_hauler": {"span": 3.2, "length": 4.2, "height": 1.35, "parts": ["hull_core", "cargo_pods", "stub_wings", "quad_thrusters", "bridge"]},
     "awacs_disc": {"span": 3.0, "length": 3.2, "height": 1.15, "parts": ["fuselage", "straight_wings", "radome_disc", "pylon", "tail_fin"]},
