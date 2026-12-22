@@ -302,11 +302,11 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _glb_abs.parent.mkdir(parents=True, exist_ok=True)
                     _tseed = int(body.get('seed', 1) or 1)
                     _tr_env = dict(os.environ, HF_HUB_OFFLINE='1')
-                    _tr_res = _sp_tr.run([r'C:\tools\trellis_venv\Scripts\python.exe', r'C:\tools\trellis_to_glb.py', str(_src_img), str(_glb_abs), str(_tseed)], capture_output=True, text=True, timeout=300, env=_tr_env)
+                    _tr_res = _sp_tr.run([r'C:\tools\trellis_venv\Scripts\python.exe', r'C:\tools\trellis_to_glb.py', str(_src_img), str(_glb_abs), str(_tseed), str(_mt)], capture_output=True, text=True, timeout=300, env=_tr_env)
                     if _tr_res.returncode != 0 or not _glb_abs.is_file() or _glb_abs.stat().st_size == 0:
                         return self._json(500, {'ok': False, 'error': 'trellis_failed', 'detail': (_tr_res.stderr or _tr_res.stdout)[-240:]})
                     _tmesh = _lc_tr(_glb_abs)
-                    _write_glb_sidecar(_glb_abs, {'tool': 'trellis', 'seed': _tseed, 'source_img': _img_arg, 'triangles': int(len(_tmesh.faces))})
+                    _write_glb_sidecar(_glb_abs, {'tool': 'trellis', 'seed': _tseed, 'source_img': _img_arg, 'max_tris': _mt, 'triangles': int(len(_tmesh.faces))})
                     _iso_rel = f'storyboard_exports/{sid}_trellis_iso.png'
                     _rip_tr(_tmesh, OUT / _iso_rel, amber=('amber' in blob))
                     _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Trellis') + ' [trellis]', 'img': _iso_rel, 'txt': f'[GLB {len(_tmesh.faces)} tris trellis=True -> {_glb_rel}]', 'st': ''}
