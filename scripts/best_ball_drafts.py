@@ -47,6 +47,7 @@ def _collapse_8strip_to_2d(strip_rel: str, out_name: str) -> str:
     for i in range(8):
         crop = np.asarray(im.crop((i * fw, 0, (i + 1) * fw, h)), dtype=np.float32)
         acc = np.maximum(acc, crop)
+    CIRCLE3.mkdir(parents=True, exist_ok=True)
     dst = CIRCLE3 / out_name
     Image.fromarray(acc.astype(np.uint8)).save(dst)
     return f'circle3_scratch/{out_name}'
@@ -66,7 +67,7 @@ def run_best_ball(glb_rel: str, img_rel: str = '', max_tris: int = 10000, amber:
             return {'ok': False, 'error': err}
     glb_rel = _safe_input_rel(glb_rel)
     img_rel = _safe_input_rel(img_rel)
-    stem = pathlib.Path(glb_rel).stem
+    stem = pathlib.Path(glb_rel or img_rel).stem or 'asset'
     promoted, circle3 = [], []
     routes = [
         ('attach_then_zones', glb_rel, '', 'auto', 1),
@@ -80,9 +81,13 @@ def run_best_ball(glb_rel: str, img_rel: str = '', max_tris: int = 10000, amber:
             routes.append(('8frame_proj', '', proj_rel, 'cleanup', 2))
     for lane, g_in, i_in, stg, ps in routes:
         sid = f'draft_{stem}_{lane}'
-        res = ims.build_iterative_step(sid, img_rel=i_in, prev_glb_rel=g_in, max_tris=max_tris, passes=ps, remesh=False, stage=stg, amber=amber)
-        ok, reason = _quality_gate(res['glb'], max_tris)
-        entry = {'lane': lane, 't': f'{stem} [{lane}]', 'glb': res['glb'], 'img': res['img'], 'tris': res['triangles'], 'gate': reason}
+        try:
+            res = ims.build_iterative_step(sid, img_rel=i_in, prev_glb_rel=g_in, max_tris=max_tris, passes=ps, remesh=False, stage=stg, amber=amber)
+            ok, reason = _quality_gate(res['glb'], max_tris)
+            entry = {'lane': lane, 't': f'{stem} [{lane}]', 'glb': res['glb'], 'img': res['img'], 'tris': res['triangles'], 'gate': reason}
+        except Exception as exc:
+            circle3.append({'lane': lane, 't': f'{stem} [{lane}]', 'glb': '', 'img': '', 'tris': 0, 'gate': f'lane_error:{type(exc).__name__}:{str(exc)[:60]}'})
+            continue
         if ok:
             if project:
                 p_models = PROJECTS / project / 'models'
