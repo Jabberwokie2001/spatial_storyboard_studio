@@ -136,9 +136,12 @@ def _validate_freeform_ast(code: str) -> str:
         return 'disallowed_bpy_operator'
     return ''
 
-def ask_ollama(model, prompt):
+def ask_ollama(model, prompt, images=None):
     url = 'http://127.0.0.1' + ':11434/api/generate'
-    data = json.dumps({'model': model, 'prompt': _jit_context(prompt) + '\n' + str(prompt), 'stream': False}).encode('utf-8')
+    payload = {'model': model, 'prompt': str(prompt) if images else _jit_context(prompt) + '\n' + str(prompt), 'stream': False}
+    if images:
+        payload.update(images=images, think=False, format='json')
+    data = json.dumps(payload).encode('utf-8')
     req = urllib.request.Request(url, data=data, headers={'Content-Type': 'application/json'})
     with urllib.request.urlopen(req, timeout=120) as resp:
         return json.loads(resp.read().decode('utf-8')).get('response', '').strip()
@@ -280,6 +283,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 _mt = max(1500, min(40000, int(body.get('max_tris', 12000) or 12000)))
                 _req_tool = str(body.get('tool', '') or '').strip().lower()
                 _stg = _req_tool if _req_tool in ('cleanup', 'attachments', 'zones', 'auto') else ('zones' if _req_tool == 'amber-zones' else ('cleanup' if any(w in blob for w in ('clean', 'island', 'float', 'weld', 'bridge', 'lint', 'solid')) else ('zones' if any(w in blob for w in ('crevice', 'paint', 'zone', 'color', 'contrast', 'ao', 'shade')) else ('attachments' if any(w in blob for w in ('top', 'detail', 'fin', 'attach', 'socket', 'greeble', 'marker')) else 'auto'))))
+                _raw_img = str(nd.get('img', '') or '')
+                _img_arg = '' if _raw_img.startswith('data:') else _raw_img
                 if _req_tool in ('blender-freeform', 'stencil-lock'):
                     import re as _re_ff, subprocess as _sp, tempfile as _tf
                     from iterative_mesh_step import _find_blender, _render_iso_preview
@@ -303,13 +308,30 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                                 _seed_glb_abs = (OUT / _sr['glb']).resolve()
                         except Exception:
                             _seed_glb_abs = None
+                    _brief, _brief_note = '', 'seed: none (text only)'
+                    _seed_img = (OUT / _img_arg.split('?', 1)[0]).resolve() if _img_arg else None
+                    if _req_tool == 'blender-freeform' and _seed_img and _seed_img.is_relative_to(OUT.resolve()) and _seed_img.is_file():
+                        import seed_brief as _sb
+                        _brief = f'Match these image colors (RGB 0..1): {_sb.palette(_seed_img)}. '
+                        if _seed_glb_abs:
+                            _brief += f'Seed bounds xyz: {[round(float(v), 2) for v in _sb.load_colored(_seed_glb_abs).extents]}. '
+                        _vm = str(body.get('vision_model') or os.environ.get('STUDIO_VISION_MODEL', 'qwen3.5:4b'))
+                        try:
+                            _seen = json.loads(ask_ollama(_vm, _sb.vision_prompt(title_s, notes_s), images=[_sb.png_b64(_seed_img)]))
+                            _brief += 'Build every part in this reading of the image, including hidden sides: ' + json.dumps(_seen)[:2400] + ' '
+                            _brief_note = f"seen by {_vm}: {_seen.get('object', '?')} / {', '.join(str(x.get('name', '?')) for x in _seen.get('parts', []))}"
+                        except Exception as _ve:
+                            _brief_note = f'vision failed ({_vm}): {str(_ve)[:80]}; colors + bounds only'
+                    _theme = f"Archetype={_tv['archetype']} {_tv['spec']} Theme={_tv['color_theme']} {_tv['palette']} Shape={_tv['shape_theme']} {_tv['shape']}. "
+                    if _brief and not _ov:
+                        _theme = ''
                     _base_pr = (
                         'Write ONLY Python for headless Blender 4.x (bpy, bmesh, math, sys). '
                         'Clear the scene and design an original, multi-part 3D model with cohesive RGB Principled BSDF materials (hull, dark trim, glass, emissive glow â€” use numeric (r,g,b) tuples 0..1, never color name strings). '
                         'Build connected parts using primitive add ops or bmesh, bevel key edges, join mesh objects, and export GLB to sys.argv[-1]. '
                         'Subject: '
                         + (f'SEED BASE: import base GLB {str(_seed_glb_abs)} via bpy.ops.import_scene.gltf(filepath=...), keep its outer silhouette bounds, and refine parts + materials. ' if _seed_glb_abs else '')
-                        + f"Archetype={_tv['archetype']} {_tv['spec']} Theme={_tv['color_theme']} {_tv['palette']} Shape={_tv['shape_theme']} {_tv['shape']}. "
+                        + _brief + _theme
                         + title_s + ' | ' + notes_s
                         + f'. Target 400..{_mt} triangles.'
                     )
@@ -352,11 +374,11 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                         (_ib / f'{sid}.json').write_text(json.dumps(_pkt, indent=2) + '\n', encoding='utf-8')
                         return self._json(422, {'ok': False, 'error': 'freeform_failed_logged_to_inbox', 'inbox': f'inbox/failed/{sid}.json', 'detail': _last_err[-180:]})
                     import trimesh as _tm
-                    _loaded = _tm.load(_glb_abs, force='mesh')
-                    _mesh = _loaded if isinstance(_loaded, _tm.Trimesh) else _tm.util.concatenate(_loaded.dump())
+                    from seed_brief import load_colored as _lc
+                    _mesh = _lc(_glb_abs)
                     _img_rel = f'storyboard_exports/{sid}_iso.png'
                     _render_iso_preview(_mesh, OUT / _img_rel, amber=('amber' in blob))
-                    _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Freeform') + ' [freeform]', 'img': _img_rel, 'txt': f'[GLB {len(_mesh.faces)} tris blender=True -> {_glb_rel}]', 'st': ''}
+                    _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Freeform') + ' [freeform]', 'img': _img_rel, 'txt': f'[GLB {len(_mesh.faces)} tris blender=True -> {_glb_rel}]\n{_brief_note}', 'st': ''}
                     return self._json(200, {'ok': True, 'next_node': _nxt})
                 if _req_tool == 'sprite-8dir':
                     from iterative_mesh_step import bake_8dir_strip as _b8, build_iterative_step as _bis8
@@ -411,8 +433,6 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                         return self._json(200, {'ok': True, 'next_node': _cards[0], 'next_nodes': _cards})
                     _nxt = {'id': sid, 'x': _bx + 310, 'y': _by, 't': f'Forged 8 {_fam} ({_seed})', 'img': '', 'txt': f'{_req_tool} family={_fam} seed={_seed}', 'st': ''}
                     return self._json(200, {'ok': True, 'next_node': _nxt})
-                _raw_img = str(nd.get('img', '') or '')
-                _img_arg = '' if _raw_img.startswith('data:') else _raw_img
                 _prev_arg = '' if _req_tool == 'crop-right' else (_pm.group(1) if _pm else '')
                 if _req_tool == 'crop-right' and _img_arg:
                     _src_f = (OUT / _img_arg.split('?', 1)[0]).resolve()
