@@ -15,7 +15,7 @@ Built for game asset workflows (2D concept sheets, 8-direction pre-rendered spri
 ## End-to-End Asset Workflow
 1. Spawn a seeded 8-asset sheet from the top **Spawn** control (`Spawn: Flyer 8-pack` or `Spawn: NPC 8-pack`), which runs `scripts/flyer_forge.py` or `scripts/npc_forge.py` headless in Blender and saves the sheet PNG and `.glb` meshes under `out/flyer_out/` or `out/npc_out/`.
 2. Click **Slice 4x2** on `flyer_tech_sheet.png` or `npc_cryo_sheet.png` to split the sheet into 8 individual cards mapped to their matching `.glb` paths.
-3. Select a card operation (`auto`, `blender-freeform` — which reads attached 2D seed images via `scripts/seed_brief.py` for dominant RGB palette, bounds, and JSON part briefs — `stencil-lock`, `crop-right`, `cleanup`, `attachments`, `zones`, or `amber-zones`) and run **Agent Step** (AST-allowlisted before Blender execution; unresolved failures log to `out/inbox/failed/<sid>.json`).
+3. Select a card operation (`auto`, `trellis` (offline image-to-3D via `C:\tools\trellis_to_glb.py` with optional `max_tris` Open3D quadric decimation), `blender-freeform` — which reads attached 2D seed images via `scripts/seed_brief.py` for dominant RGB palette, bounds, and JSON part briefs — `stencil-lock`, `crop-right`, `cleanup`, `attachments`, `zones`, or `amber-zones`) and run **Agent Step** (AST-allowlisted before Blender execution; unresolved failures log to `out/inbox/failed/<sid>.json`).
 4. Run **Best Ball** to evaluate candidate lanes against `_quality_gate` (triangle budget, flatness, degenerate/duplicate faces, finite normals, and `min_iou=0.35` on pitched `elev_rad=0.45` `visual_hull` strips), then promote the winner.
 
 ## User Guide: Feature Intent & Input Paths
