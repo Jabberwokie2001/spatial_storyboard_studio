@@ -218,6 +218,7 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
         raise ValueError(f'invalid artifact sid: {sid}')
     glb_rel = f'assets/models/{sid}.glb'
     glb_p = OUT / glb_rel
+    glb_p.parent.mkdir(parents=True, exist_ok=True)
     mesh.export(glb_p)
     blender = _find_blender()
     used_blender = False
@@ -229,7 +230,7 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
             'for o in bpy.context.scene.objects:\n'
             '    if o.type == "MESH":\n'
             '        bpy.context.view_layer.objects.active = o\n'
-        f'        for _pi in range(max(1, min(6, int(passes)))):\n'
+        f'        for _pi in range({max(1, min(6, int(passes)))}):\n'
         f'            if _pi == 0 and {bool(remesh) and not (bool(prev_glb_rel) and pathlib.Path(prev_glb_rel).stem.startswith(("FLY_", "NPC_")))}:\n'
         '                _m = o.modifiers.new("Remesh", "REMESH")\n'
         f'                _m.mode = "VOXEL"; _m.voxel_size = {max(0.010, min(0.09, float(voxel_size))):.4f}; _m.use_smooth_shade = True\n'
