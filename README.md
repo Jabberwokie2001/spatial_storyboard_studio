@@ -10,7 +10,7 @@ Built for game asset workflows (2D concept sheets, 8-direction pre-rendered spri
 ## Quick Start
 1. Run `./setup_deps.ps1` to install Python packages and Blender.
 2. Optionally set `STUDIO_ROOT` (defaults to the repository root), `BLENDER_EXE` (path to the Blender binary if not on `PATH` or in the default Windows install folder), and `STUDIO_VISION_MODEL` (Ollama vision model used by `scripts/seed_brief.py` for 2D seed briefs; defaults to `qwen3.5:4b`).
-3. Start `python scripts/storyboard_server.py` and open `http://127.0.0.1:8090/spatial_storyboard_studio.html`.
+3. Start `python scripts/storyboard_server.py` and open `http://127.0.0.1:8091/spatial_storyboard_studio.html`.
 
 ## End-to-End Asset Workflow
 1. Spawn a seeded 8-asset sheet from the top **Spawn** control (`Spawn: Flyer 8-pack` or `Spawn: NPC 8-pack`), which runs `scripts/flyer_forge.py` or `scripts/npc_forge.py` headless in Blender and saves the sheet PNG and `.glb` meshes under `out/flyer_out/` or `out/npc_out/`.

@@ -154,7 +154,6 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
         raw = json.dumps(payload).encode('utf-8')
         self.send_response(code)
         self.send_header('Content-Type', 'application/json')
-        self.send_header('Access-Control-Allow-Origin', '*')
         self.send_header('Content-Length', str(len(raw)))
         self.end_headers()
         self.wfile.write(raw)
@@ -184,6 +183,10 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             return self._json(200, {'slices': files})
         return super().do_GET()
     def do_POST(self):
+        port = self.server.server_address[1]
+        origin = self.headers.get('Origin')
+        if origin and origin not in (f'http://127.0.0.1:{port}', f'http://localhost:{port}'):
+            return self._json(403, {'ok': False, 'error': 'cross_origin_blocked'})
         try:
             return self._do_POST_inner()
         except Exception as _exc:
@@ -266,6 +269,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
         if self.path == '/api/agent_step':
             nd = body.get('node', {})
             md = body.get('model', 'dell-daughter-qwen14b:latest')
+            linked = str(body.get('linked', ''))[:1200]
+            world = f' | Linked rules/story to respect: {linked}' if linked else ''
             title_s = str(nd.get('t', '')).strip()
             notes_s = str(nd.get('txt', '')).strip()
             blob = (title_s + ' ' + notes_s).lower()
@@ -333,7 +338,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                         'Subject: '
                         + (f'SEED BASE: import base GLB {str(_seed_glb_abs)} via bpy.ops.import_scene.gltf(filepath=...), keep its outer silhouette bounds, and refine parts + materials. ' if _seed_glb_abs else '')
                         + _brief + _theme
-                        + title_s + ' | ' + notes_s
+                        + title_s + ' | ' + notes_s + world
                         + f'. Target 400..{_mt} triangles.'
                     )
                     _code, _last_err, _ok = '', '', False
@@ -474,7 +479,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     extra = f" [GLB {res['triangles']} tris blender={res['blender']} -> {res['glb']}]"
                 except ValueError as _ve:
                     return self._json(400, {'ok': False, 'error': str(_ve)})
-            pr = 'Propose ONE concrete NEXT engineering step (do NOT repeat input text). Card: ' + title_s + ' | Notes: ' + notes_s + ' | Return ONLY JSON {"title":"...","text":"..."} (under 200 chars).'
+            pr = 'Propose ONE concrete NEXT engineering step (do NOT repeat input text). Card: ' + title_s + ' | Notes: ' + notes_s + world + ' | Return ONLY JSON {"title":"...","text":"..."} (under 200 chars).'
             out = ask_ollama(md, pr)
             s, e = out.find('{'), out.rfind('}')
             parsed = json.loads(out[s:e+1]) if (s != -1 and e > s) else {'title': md + ' Build Step', 'text': out[:200]}
@@ -506,7 +511,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
         if self.path in ('/api/synthesize', '/api/generate', '/api/llm'):
             md = body.get('model', 'dell-daughter-qwen14b:latest')
             gp = str(body.get('prompt', '')).lower()
-            if any(k in gp for k in ('flyer', 'ufo', 'bio', 'npc', 'cryo', 'desert', 'volcanic')):
+            if gp.lstrip().startswith(('spawn ', 'forge ')) and any(k in gp for k in ('flyer', 'ufo', 'bio', 'npc', 'cryo', 'desert', 'volcanic')):
                 import subprocess as _sp
                 import sys as _sys; _sys.path.insert(0, str(APP_ROOT / 'scripts')); from iterative_mesh_step import _find_blender; _bl = _find_blender() or 'blender'
                 _is_npc = any(k in gp for k in ('npc', 'cryo', 'desert', 'volcanic')) and 'flyer' not in gp
