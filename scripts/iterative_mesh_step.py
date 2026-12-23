@@ -104,8 +104,13 @@ def _apply_secondary_attachments(mesh: trimesh.Trimesh) -> trimesh.Trimesh:
 def _extract_seed_palette(img_rel: str):
     if not img_rel:
         return None
-    fp = (OUT / str(img_rel).split('?', 1)[0].lstrip('/')).resolve()
-    if not fp.is_file():
+    rel = str(img_rel).split('?', 1)[0].lstrip('/')
+    roots = [OUT]
+    sr = os.environ.get('STUDIO_ROOT', '').strip()
+    if sr:
+        roots.insert(0, pathlib.Path(sr) / 'out')
+    fp = next(((r / rel).resolve() for r in roots if (r / rel).is_file()), None)
+    if fp is None:
         return None
     im = Image.open(fp).convert('RGBA').resize((64, 64))
     arr = np.asarray(im, dtype=np.uint8).reshape(-1, 4)
