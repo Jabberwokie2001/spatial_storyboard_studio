@@ -20,14 +20,14 @@ Spatial Storyboard Studio is an open-source local prototype connecting three vie
 
 ## Core Controls
 
-- **Canvas (`http://127.0.0`):**
+- **Canvas (`http://localhost:8091/spatial_storyboard_studio.html`):**
   - Click any card's `Prep`, `Agent Step`, or `Best Ball` button to branch a child card directly from that card (you can rework any earlier card, not only the newest one).
   - Click `Approve` on a card to mark it ready, then cycle `Layer: draft` -> `final` -> `overlay` in the top bar to hide or dim working drafts.
   - Drag the top or bottom bar by empty space (or click `_` on either bar) to keep the left `LIBRARY` drawer clear.
-- **Diorama (`http://127.0.0`):**
+- **Diorama (`http://localhost:8091/sky_mmo_iso_diorama.html`):**
   - Select `TILE:stone`, `TILE:grate`, `TILE:moss`, or `TILE:water` to paint terrain overrides (saved in `localStorage` under `tile_overrides`).
   - Publish placements to `ledgers/sky_mmo_scene_placements.json` (`POST /api/placements`) and jump directly into `simmra_fighter_cockpit.html?sector=<sector>`.
-- **Cockpit (`http://127.0.0`):**
+- **Cockpit (`http://localhost:8091/simmra_fighter_cockpit.html`):**
   - Click the canvas for pointer-lock steering, use `W`/`S` for thrust, `A`/`D` for yaw, `V` to toggle cockpit vs. chase camera, and `C` to swap city block sets.
   - Pass `?glb=<relative-path>` to inspect a specific mesh or `?sector=<sector>` to filter `/api/placements`.
 
