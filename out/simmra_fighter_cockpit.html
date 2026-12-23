@@ -29,8 +29,28 @@ for (let i = 0; i < 5; i++) {
 const placeGrp = new THREE.Group(); sc.add(placeGrp);
 fetch("/api/placements").then(r => r.ok ? r.json() : []).then(d => {
   const list = Array.isArray(d) ? d : (Array.isArray(d.items) ? d.items : []);
-  const pm = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45, metalness: 0.35 });
-  list.forEach((it, idx) => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(5, 0), pm); m.position.set(Number(it.x || (idx - 1) * 40) * 0.25, 14, -30 - idx * 24); placeGrp.add(m); });
+  const gltf = THREE.GLTFLoader ? new THREE.GLTFLoader() : null;
+  list.forEach((it, idx) => {
+    const pxp = Number(it.x ?? (idx - 1) * 40) * 0.25;
+    const pyp = Math.max(4, Number(it.y ?? 56) * 0.08);
+    const pzp = it.z !== undefined ? Number(it.z) * 0.05 : (-30 - idx * 24);
+    const scVal = Math.max(0.25, Number(it.scale || 1));
+    const col = it.color ? new THREE.Color(it.color) : new THREE.Color(0xfacc15);
+    const isGate = /gate/i.test(String(it.name || "") + " " + String(it.kind || ""));
+    const geo = isGate ? new THREE.TorusGeometry(6, 0.45, 10, 28) : new THREE.OctahedronGeometry(4, 0);
+    const marker = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, roughness: 0.45, metalness: 0.35 }));
+    marker.position.set(pxp, pyp, pzp); marker.scale.setScalar(isGate ? scVal * 0.6 : 1);
+    placeGrp.add(marker);
+    const rel = String(it.model || "").trim().replace(/^\/+/, "").replace(/^out\/+/, "");
+    if (rel && gltf) {
+      gltf.load(rel, g => {
+        placeGrp.remove(marker);
+        g.scene.position.set(pxp, pyp, pzp);
+        g.scene.scale.setScalar(scVal);
+        placeGrp.add(g.scene);
+      }, undefined, () => {});
+    }
+  });
 }).catch(() => {});
 const glbParam = new URLSearchParams(location.search).get("glb") || "flyer_out/FLY_tech_00_interceptor.glb";
 if (glbParam && THREE.GLTFLoader) {
