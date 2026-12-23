@@ -307,9 +307,24 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     import subprocess as _sp_tr
                     from iterative_mesh_step import _render_iso_preview as _rip_tr
                     from seed_brief import load_colored as _lc_tr
-                    _src_img = (OUT / _img_arg.lstrip('/')).resolve() if _img_arg else None
+                    _clean_rel = _img_arg.split('?', 1)[0].lstrip('/')
+                    _src_img = (OUT / _clean_rel).resolve() if _clean_rel else None
                     if not _src_img or not _src_img.is_file():
                         return self._json(422, {'ok': False, 'error': 'trellis_requires_image'})
+                    import numpy as _np_tr
+                    from PIL import Image as _PIL_tr
+                    _im_tr = _PIL_tr.open(_src_img).convert('RGBA')
+                    _arr_tr = _np_tr.asarray(_im_tr, dtype=_np_tr.float32)
+                    _c_tr = _np_tr.concatenate([_arr_tr[0, :, :3], _arr_tr[-1, :, :3], _arr_tr[:, 0, :3], _arr_tr[:, -1, :3]], axis=0)
+                    _bg_tr = _np_tr.median(_c_tr, axis=0)
+                    if float(_bg_tr.min()) < 245.0:
+                        _d_tr = _np_tr.linalg.norm(_arr_tr[:, :, :3] - _bg_tr, axis=2)
+                        _a_tr = _np_tr.where((_arr_tr[:, :, 3] < 16) | (_d_tr < 22.0), 0.0, _arr_tr[:, :, 3]) / 255.0
+                        _comp_tr = _np_tr.clip(_arr_tr[:, :, :3] * _a_tr[:, :, None] + 255.0 * (1.0 - _a_tr[:, :, None]), 0, 255).astype(_np_tr.uint8)
+                        _prep_tr = OUT / 'circle3_scratch' / f'{sid}_trellis_in.png'
+                        _prep_tr.parent.mkdir(parents=True, exist_ok=True)
+                        _PIL_tr.fromarray(_comp_tr, mode='RGB').save(_prep_tr)
+                        _src_img = _prep_tr
                     _glb_rel = f'assets/models/{sid}_trellis.glb'
                     _glb_abs = OUT / _glb_rel
                     _glb_abs.parent.mkdir(parents=True, exist_ok=True)
