@@ -1,6 +1,19 @@
 import copy, json, pathlib
 
-SCENE_VERSION = 0
+SCENE_VERSION = 1
+
+def resolve_model_path(entity_id='', model='', kind=''):
+    raw = str(model or '').strip().replace('\\', '/').lstrip('/')
+    if raw.startswith('out/'):
+        raw = raw[4:]
+    if raw:
+        return raw
+    eid = str(entity_id or '').strip()
+    if eid.startswith('FLY_'):
+        return f'flyer_out/{eid}.glb'
+    if any(k in f'{eid} {kind}'.lower() for k in ('cryo', 'desert', 'volcanic')):
+        return f'assets/models/{eid}.glb'
+    return ''
 
 def normalize_rule(rule):
     if isinstance(rule, dict):
@@ -15,6 +28,9 @@ def normalize_entity(ent):
     out = copy.deepcopy(ent) if isinstance(ent, dict) else {}
     out['id'] = str(out.get('id', ''))
     out['name'] = str(out.get('name', out['id']))
+    out['sector'] = str(out.get('sector', ''))
+    out['kind'] = str(out.get('kind', ''))
+    out['color'] = str(out.get('color', ''))
     raw_pos = out.get('pos')
     if isinstance(raw_pos, (list, tuple)) and len(raw_pos) == 3:
         out['pos'] = [float(raw_pos[0]), float(raw_pos[1]), float(raw_pos[2])]
@@ -23,10 +39,11 @@ def normalize_entity(ent):
     out['yaw'] = float(out.get('yaw', 0.0))
     out['scale'] = float(out.get('scale', 1.0))
     reps = copy.deepcopy(out.get('reps')) if isinstance(out.get('reps'), dict) else {}
-    reps.setdefault('glb', str(out.get('model', '') or ''))
+    reps['glb'] = resolve_model_path(out['id'], reps.get('glb') or out.get('model', ''), out['kind'])
     reps.setdefault('sprite8', '')
     reps.setdefault('ascii', '')
     out['reps'] = reps
+    out.setdefault('asset_id', out['id'])
     audio = copy.deepcopy(out.get('audio')) if isinstance(out.get('audio'), dict) else {}
     audio.setdefault('file', '')
     audio.setdefault('trigger', 'near')
@@ -38,9 +55,27 @@ def normalize_entity(ent):
 
 def normalize_scene(doc):
     out = copy.deepcopy(doc) if isinstance(doc, dict) else {}
-    out.setdefault('version', SCENE_VERSION)
+    out['version'] = int(out.get('version', SCENE_VERSION) or SCENE_VERSION)
+    out.setdefault('sector', '')
+    raw_ov = out.get('tile_overrides')
+    out['tile_overrides'] = {str(k): str(v) for k, v in raw_ov.items()} if isinstance(raw_ov, dict) else {}
     ents = out.get('entities')
     out['entities'] = [normalize_entity(e) for e in ents] if isinstance(ents, list) else []
+    return out
+
+def from_placements(items, sector='', tile_overrides=None):
+    return normalize_scene({'version': SCENE_VERSION, 'sector': sector, 'tile_overrides': tile_overrides or {}, 'entities': list(items or [])})
+
+def to_placements(doc):
+    norm = normalize_scene(doc)
+    out = []
+    for e in norm['entities']:
+        out.append({
+            'id': e['id'], 'name': e['name'], 'sector': e['sector'] or norm['sector'],
+            'kind': e['kind'], 'color': e['color'],
+            'x': e['pos'][0], 'y': e['pos'][1], 'z': e['pos'][2],
+            'yaw': e['yaw'], 'scale': e['scale'], 'model': e['reps']['glb'], 'rules': e['rules'],
+        })
     return out
 
 def save_scene(path, doc):
