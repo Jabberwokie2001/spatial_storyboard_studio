@@ -1,0 +1,38 @@
+# User Guide — Spatial Storyboard Studio
+
+Spatial Storyboard Studio is an open-source local prototype connecting three views over the same assets and placements:
+
+1. **Storyboard Canvas** (`out/spatial_storyboard_studio.html`) — gather images, slice 4x2 contact sheets, clean backgrounds, iterate cards, and approve winners.
+2. **Sector Diorama** (`out/sky_mmo_iso_diorama.html`) — paint sparse terrain overrides (`stone`, `grate`, `moss`, `water`) on the central 48x48 editable patch (200m tiles inside a 10,000x10,000 procedural coordinate frame), place objects, and publish to `/api/placements`.
+3. **Three.js Cockpit** (`out/simmra_fighter_cockpit.html`) — fly through placed models and slalom hoops with native `THREE.GLTFLoader`, `?sector=` filtering, and proximity `zone()` rule checks.
+
+## What Works Out of the Box vs. Optional Extras
+
+| Capability | Works with Python + browser only? | Extra requirement |
+| --- | --- | --- |
+| Card canvas, drag/collapse top & bottom bars, `Layer: draft / final / overlay` | Yes | None |
+| Border-median white-background `Prep` (`/api/image_prep`) | Yes | `pillow`, `numpy` (in `requirements.txt`) |
+| 48x48 Diorama tile editing, `localStorage` persistence, `/api/placements` publish | Yes | None |
+| Three.js cockpit flight with bundled `flyer_out/FLY_tech_*.glb` meshes | Yes | None (`three.min.js` and `GLTFLoader.js` are bundled) |
+| Headless `Spawn` 8-packs and `blender-freeform` mesh scripts | No | Local Blender install (`BLENDER_EXE`) |
+| Local card synthesis and 2D vision briefs | No | Local Ollama server and models |
+| Offline image-to-3D (`trellis`) | No | Separate local `C:\tools\trellis_venv` + `C:\tools\trellis_to_glb.py` setup |
+
+## Core Controls
+
+- **Canvas (`http://127.0.0`):**
+  - Click any card's `Prep`, `Agent Step`, or `Best Ball` button to branch a child card directly from that card (you can rework any earlier card, not only the newest one).
+  - Click `Approve` on a card to mark it ready, then cycle `Layer: draft` -> `final` -> `overlay` in the top bar to hide or dim working drafts.
+  - Drag the top or bottom bar by empty space (or click `_` on either bar) to keep the left `LIBRARY` drawer clear.
+- **Diorama (`http://127.0.0`):**
+  - Select `TILE:stone`, `TILE:grate`, `TILE:moss`, or `TILE:water` to paint terrain overrides (saved in `localStorage` under `tile_overrides`).
+  - Publish placements to `ledgers/sky_mmo_scene_placements.json` (`POST /api/placements`) and jump directly into `simmra_fighter_cockpit.html?sector=<sector>`.
+- **Cockpit (`http://127.0.0`):**
+  - Click the canvas for pointer-lock steering, use `W`/`S` for thrust, `A`/`D` for yaw, `V` to toggle cockpit vs. chase camera, and `C` to swap city block sets.
+  - Pass `?glb=<relative-path>` to inspect a specific mesh or `?sector=<sector>` to filter `/api/placements`.
+
+## Prototype Expectations
+
+- This is a local-first experimental workbench bound to `127.0.0.1:8091`, not a hosted multi-user app.
+- Shared entity normalization lives in `scripts/scene_schema.py` (`SCENE_VERSION = 1`), while `out/sky_mmo_cockpit.html` remains in the repo as a legacy prototype alongside the native Three.js cockpit.
+- Run `python -m pytest tests/test_studio_invariants.py -q` after edits to confirm schema, palette, and ledger invariants remain green.

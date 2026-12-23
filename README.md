@@ -12,6 +12,9 @@ Built for game asset workflows (2D concept sheets, 8-direction pre-rendered spri
 2. Optionally set `STUDIO_ROOT` (defaults to the repository root), `BLENDER_EXE` (path to the Blender binary if not on `PATH` or in the default Windows install folder), and `STUDIO_VISION_MODEL` (Ollama vision model used by `scripts/seed_brief.py` for 2D seed briefs; defaults to `qwen3.5:4b`).
 3. Start `python scripts/storyboard_server.py` and open `http://127.0.0.1:8091/spatial_storyboard_studio.html`.
 
+
+See [USER_GUIDE.md](USER_GUIDE.md) for a newcomer walkthrough of the Canvas, Diorama, and Three.js Cockpit views, controls, and optional dependencies.
+
 ## End-to-End Asset Workflow
 1. Spawn a seeded 8-asset sheet from the top **Spawn** control (`Spawn: Flyer 8-pack` or `Spawn: NPC 8-pack`), which runs `scripts/flyer_forge.py` or `scripts/npc_forge.py` headless in Blender and saves the sheet PNG and `.glb` meshes under `out/flyer_out/` or `out/npc_out/`.
 2. Click **Slice 4x2** on `flyer_tech_sheet.png` or `npc_cryo_sheet.png` to split the sheet into 8 individual cards mapped to their matching `.glb` paths.
