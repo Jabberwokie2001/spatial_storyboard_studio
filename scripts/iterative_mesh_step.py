@@ -106,7 +106,8 @@ def _extract_seed_palette(img_rel: str):
         return None
     rel = str(img_rel).split('?', 1)[0].lstrip('/')
     roots = [OUT]
-    sr = os.environ.get('STUDIO_ROOT', '').strip()
+    import os as _os_sp
+    sr = _os_sp.environ.get('STUDIO_ROOT', '').strip()
     if sr:
         roots.insert(0, pathlib.Path(sr) / 'out')
     fp = next(((r / rel).resolve() for r in roots if (r / rel).is_file()), None)
