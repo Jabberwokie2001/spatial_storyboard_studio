@@ -303,6 +303,9 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
         if rc == 0 and glb_p.is_file():
             used_blender = True
             reloaded = trimesh.load(glb_p, force='mesh')
+            if stage in ('auto', 'zones'):
+                reloaded = _apply_surface_zones(reloaded, amber=amber, seed_palette=_parse_note_palette(notes) or _extract_seed_palette(img_rel))
+                reloaded.export(glb_p)
             if isinstance(reloaded, trimesh.Trimesh):
                 mesh = reloaded
     img_out_rel = f'storyboard_exports/{sid}_iso.png'
