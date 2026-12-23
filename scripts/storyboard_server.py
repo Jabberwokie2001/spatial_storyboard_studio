@@ -175,6 +175,12 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
         if u.path == '/api/placements':
             f = STUDIO_ROOT / 'ledgers' / 'sky_mmo_scene_placements.json'
             return self._json(200, {'items': json.loads(f.read_text(encoding='utf-8')) if f.exists() else None})
+        if u.path == '/api/queue':
+            import sys as _sys_q
+            _sys_q.path.insert(0, str(APP_ROOT / 'scripts'))
+            import studio_job_queue as _jq
+            _qp = STUDIO_ROOT / 'ledgers' / 'studio_job_queue.json'
+            return self._json(200, {'items': _jq.load_queue(_qp)})
         if u.path == '/api/tools':
             return self._json(200, {'tools': TOOL_REGISTRY})
         if u.path == '/api/slices':
@@ -199,6 +205,13 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
     def _do_POST_inner(self):
         n = int(self.headers.get('Content-Length', '0'))
         body = json.loads(self.rfile.read(n).decode('utf-8')) if n else {}
+        if self.path == '/api/queue':
+            import sys as _sys_q
+            _sys_q.path.insert(0, str(APP_ROOT / 'scripts'))
+            import studio_job_queue as _jq
+            _qp = STUDIO_ROOT / 'ledgers' / 'studio_job_queue.json'
+            _jb = _jq.enqueue_job(body.get('node_id', ''), tool=body.get('tool', 'auto'), notes=body.get('notes', ''), path=_qp)
+            return self._json(200, {'ok': True, 'job': _jb})
         if self.path == '/api/placements':
             raw = body.get('items') if isinstance(body, dict) else []
             items = []
