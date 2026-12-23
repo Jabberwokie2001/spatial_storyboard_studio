@@ -101,7 +101,25 @@ def _apply_secondary_attachments(mesh: trimesh.Trimesh) -> trimesh.Trimesh:
     out.fix_normals()
     return out
 
-def _apply_surface_zones(mesh: trimesh.Trimesh, amber: bool = False) -> trimesh.Trimesh:
+def _extract_seed_palette(img_rel: str):
+    if not img_rel:
+        return None
+    fp = (OUT / str(img_rel).split('?', 1)[0].lstrip('/')).resolve()
+    if not fp.is_file():
+        return None
+    im = Image.open(fp).convert('RGBA').resize((64, 64))
+    arr = np.asarray(im, dtype=np.uint8).reshape(-1, 4)
+    fg = arr[(arr[:, 3] > 24) & (arr[:, :3].min(axis=1) < 242)][:, :3]
+    if len(fg) < 8:
+        return None
+    luma = 0.299 * fg[:, 0] + 0.587 * fg[:, 1] + 0.114 * fg[:, 2]
+    order = fg[np.argsort(luma)]
+    recess = np.append(np.median(order[:max(1, len(order) // 4)], axis=0), 255).astype(np.uint8)
+    primary = np.append(np.median(order[len(order) // 4:max(2, (3 * len(order)) // 4)], axis=0), 255).astype(np.uint8)
+    accent = np.append(np.median(order[max(1, (3 * len(order)) // 4):], axis=0), 255).astype(np.uint8)
+    return (primary, recess, accent)
+
+def _apply_surface_zones(mesh: trimesh.Trimesh, amber: bool = False, seed_palette=None) -> trimesh.Trimesh:
     if len(mesh.faces) == 0:
         return mesh
     bmin, bmax = mesh.bounds
@@ -109,9 +127,11 @@ def _apply_surface_zones(mesh: trimesh.Trimesh, amber: bool = False) -> trimesh.
     fc = np.asarray(mesh.triangles_center, dtype=np.float64)
     fn = np.asarray(mesh.face_normals, dtype=np.float64)
     rel = (fc - bmin) / span
+    primary, recess, accent = seed_palette if seed_palette is not None else (
     primary = np.array([224, 172, 92, 255], dtype=np.uint8) if amber else np.array([156, 196, 224, 255], dtype=np.uint8)
     recess = np.array([48, 56, 72, 255], dtype=np.uint8)
     accent = np.array([255, 226, 110, 255], dtype=np.uint8) if amber else np.array([86, 240, 220, 255], dtype=np.uint8)
+    )
     colors = np.repeat(primary[None, :], len(mesh.faces), axis=0)
     recess_mask = (fn[:, 1] < -0.25) | (np.abs(fn[:, 0]) > 0.85)
     accent_mask = (rel[:, 2] < 0.12) | ((rel[:, 1] > 0.86) & (rel[:, 2] < 0.55))
@@ -212,7 +232,7 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
         mesh = _apply_secondary_attachments(mesh)
         mesh = _apply_surface_markers(mesh)
     if stage in ('auto', 'zones'):
-        mesh = _apply_surface_zones(mesh, amber=amber)
+        mesh = _apply_surface_zones(mesh, amber=amber, seed_palette=_extract_seed_palette(img_rel))
     mesh.fix_normals()
     if not _SID_RE.match(str(sid)):
         raise ValueError(f'invalid artifact sid: {sid}')
