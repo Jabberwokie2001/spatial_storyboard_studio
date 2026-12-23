@@ -1,0 +1,62 @@
+import json, pathlib, threading, time
+
+DEFAULT_QUEUE = pathlib.Path(__file__).resolve().parent.parent / 'ledgers' / 'studio_job_queue.json'
+_LOCK = threading.Lock()
+
+def load_queue(path=DEFAULT_QUEUE):
+    p = pathlib.Path(path)
+    if not p.is_file():
+        return list()
+    data = json.loads(p.read_text(encoding='utf-8'))
+    return data if isinstance(data, list) else list()
+
+def save_queue(items, path=DEFAULT_QUEUE):
+    p = pathlib.Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(list(items), indent=2) + '\n', encoding='utf-8')
+    return items
+
+def enqueue_job(node_id, tool='auto', notes='', path=DEFAULT_QUEUE):
+    with _LOCK:
+        items = load_queue(path)
+        next_ord = max((int(it.get('order', 0)) for it in items), default=0) + 1
+        job = {
+            'id': f'job_{next_ord}_{int(time.time() * 1000) % 100000}',
+            'order': next_ord,
+            'node_id': str(node_id),
+            'tool': str(tool or 'auto'),
+            'notes': str(notes or ''),
+            'status': 'pending',
+            'result': None,
+            'error': '',
+        }
+        items.append(job)
+        save_queue(items, path)
+        return job
+
+def drain_queue(runner, path=DEFAULT_QUEUE):
+    done = list()
+    while True:
+        with _LOCK:
+            items = load_queue(path)
+            pending = sorted((it for it in items if it.get('status') == 'pending'), key=lambda x: int(x.get('order', 0)))
+            if not pending:
+                break
+            target_id = pending.__getitem__(0).get('id')
+            job = next(it for it in items if it.get('id') == target_id)
+            job.update({'status': 'running'})
+            save_queue(items, path)
+        try:
+            res = runner(dict(job))
+            status, err = 'done', ''
+        except Exception as exc:
+            res, status, err = None, 'failed', str(exc)
+        with _LOCK:
+            items = load_queue(path)
+            for it in items:
+                if it.get('id') == target_id:
+                    it.update({'status': status, 'result': res, 'error': err})
+                    done.append(dict(it))
+                    break
+            save_queue(items, path)
+    return done

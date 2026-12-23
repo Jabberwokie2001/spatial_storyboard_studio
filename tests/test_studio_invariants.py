@@ -170,5 +170,24 @@ class StudioInvariantTests(unittest.TestCase):
             if fp.exists():
                 fp.unlink()
 
+    def test_parse_note_palette_and_job_queue(self):
+        import tempfile
+        import iterative_mesh_step as ims
+        import studio_job_queue as jq
+        pal = ims._parse_note_palette('add color: Blue, grey, black')
+        self.assertIsNotNone(pal)
+        self.assertEqual(tuple(int(v) for v in pal.__getitem__(0)), (42, 92, 180, 255))
+        self.assertEqual(tuple(int(v) for v in pal.__getitem__(1)), (128, 134, 144, 255))
+        self.assertEqual(tuple(int(v) for v in pal.__getitem__(2)), (32, 36, 44, 255))
+        with tempfile.TemporaryDirectory() as td:
+            qp = pathlib.Path(td) / 'studio_job_queue.json'
+            jq.enqueue_job('card_a', tool='prep', path=qp)
+            jq.enqueue_job('card_b', tool='zones', notes='add color: Blue, grey, black', path=qp)
+            seen = list()
+            out = jq.drain_queue(lambda j: seen.append(j.get('node_id')) or 'ok', path=qp)
+            self.assertEqual(seen, list(('card_a', 'card_b')))
+            self.assertEqual(len(out), 2)
+            self.assertTrue(all(x.get('status') == 'done' for x in out))
+
 if __name__ == "__main__":
     unittest.main()
