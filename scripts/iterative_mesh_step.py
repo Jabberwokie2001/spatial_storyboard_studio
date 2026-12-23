@@ -101,27 +101,27 @@ def _apply_secondary_attachments(mesh: trimesh.Trimesh) -> trimesh.Trimesh:
     out.fix_normals()
     return out
 
-_NAMED_RGB = {
-    'blue':, 'cobalt':, 'cyan':, 'teal': [45, 175, 165],
-    'grey':, 'gray':, 'silver': [186, 194, 206],
-    'black':, 'white': [235, 238, 242],
-    'red':, 'crimson':, 'orange': [228, 128, 44],
-    'amber':, 'gold':, 'yellow': [242, 218, 86],
-    'green':, 'purple': [148, 92, 212],
+_NAMED_HEX = {
+    'blue': '2a5cb4', 'cobalt': '1e4696', 'cyan': '56f0dc', 'teal': '2dafa5',
+    'grey': '808690', 'gray': '808690', 'silver': 'bac2ce',
+    'black': '20242c', 'white': 'ebeef2',
+    'red': 'c82c2c', 'crimson': 'a81e30', 'orange': 'e4802c',
+    'amber': 'e0ac5c', 'gold': 'e6bc44', 'yellow': 'f2da56',
+    'green': '3aa05a', 'purple': '945cd4',
 }
 
 def _parse_note_palette(notes: str):
     import re as _re_np
     found = []
     for w in _re_np.findall(r'[a-z]+', str(notes or '').lower()):
-        if w in _NAMED_RGB and w not in [k for k, _ in found]:
-            found.append((w, _NAMED_RGB[w]))
+        if w in _NAMED_HEX and w not in dict(found):
+            found.append((w, _NAMED_HEX.get(w)))
     if not found:
         return None
-    cols = [np.array(rgb +, dtype=np.uint8) for _, rgb in found]
-    primary = cols[0]
-    recess = cols[1] if len(cols) > 1 else np.array([48, 56, 72, 255], dtype=np.uint8)
-    accent = cols[2] if len(cols) > 2 else cols[-1]
+    cols = tuple(np.array(tuple(bytes.fromhex(hx)) + (255,), dtype=np.uint8) for _, hx in found)
+    primary = cols.__getitem__(0)
+    recess = cols.__getitem__(1) if len(cols) > 1 else np.array((48, 56, 72, 255), dtype=np.uint8)
+    accent = cols.__getitem__(2) if len(cols) > 2 else cols.__getitem__(-1)
     return (primary, recess, accent)
 
 def _extract_seed_palette(img_rel: str):
