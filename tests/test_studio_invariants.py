@@ -149,5 +149,26 @@ class StudioInvariantTests(unittest.TestCase):
         self.assertEqual(len(rt), 1)
         self.assertEqual(rt[0]['model'], 'flyer_out/FLY_tech_00_interceptor.glb')
 
+    def test_extract_seed_palette_white_bg(self):
+        import numpy as np
+        from PIL import Image
+        import iterative_mesh_step as ims
+        rel = 'circle3_scratch/_ut_pal.png'
+        fp = ims.OUT / rel
+        fp.parent.mkdir(parents=True, exist_ok=True)
+        arr = np.full((64, 64, 3), 255, dtype=np.uint8)
+        arr[12:52, 12:52] = [42, 92, 180]
+        arr[22:42, 22:42] = [235, 168, 48]
+        Image.fromarray(arr, mode='RGB').save(fp)
+        try:
+            pal = ims._extract_seed_palette(rel)
+            self.assertIsNotNone(pal)
+            self.assertEqual(len(pal), 3)
+            self.assertEqual(pal[0][:3].tolist(), [42, 92, 180])
+            self.assertEqual(pal[2][:3].tolist(), [235, 168, 48])
+        finally:
+            if fp.exists():
+                fp.unlink()
+
 if __name__ == "__main__":
     unittest.main()
