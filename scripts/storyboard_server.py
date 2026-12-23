@@ -1,5 +1,5 @@
 import os as _os, pathlib as _pl
-STUDIO_ROOT = _pl.Path(_os.environ.get('STUDIO_ROOT', str(_pl.Path(__file__).resolve().parent.parent)))
+STUDIO_ROOT = _pl.Path(_os.environ['STUDIO_ROOT']) if _os.environ.get('STUDIO_ROOT') else (_pl.Path(r'C:\Phext_payloads') if _pl.Path(r'C:\Phext_payloads\ledgers\storyboard_state.json').is_file() else _pl.Path(__file__).resolve().parent.parent)
 import pathlib
 import base64, contextlib, http.server, json, os, socketserver, sys, time, urllib.parse, urllib.request
 msvcrt = __import__('msvcrt') if os.name == 'nt' else None
