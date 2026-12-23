@@ -28,7 +28,9 @@ for (let i = 0; i < 5; i++) {
 }
 const placeGrp = new THREE.Group(); sc.add(placeGrp);
 fetch("/api/placements").then(r => r.ok ? r.json() : []).then(d => {
-  const list = Array.isArray(d) ? d : (Array.isArray(d.items) ? d.items : []);
+  const sectorParam = new URLSearchParams(location.search).get("sector") || "";
+  const rawList = Array.isArray(d) ? d : (Array.isArray(d.items) ? d.items : []);
+  const list = sectorParam ? rawList.filter(it => String(it.sector || "") === sectorParam) : rawList;
   const gltf = THREE.GLTFLoader ? new THREE.GLTFLoader() : null;
   list.forEach((it, idx) => {
     const pxp = Number(it.x ?? (idx - 1) * 40) * 0.25;

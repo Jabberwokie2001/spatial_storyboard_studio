@@ -16,7 +16,7 @@ def _load_city(name: str) -> dict:
 ottawa = _load_city("ottawa")
 toronto = _load_city("toronto")
 payload = json.dumps({"ottawa": ottawa["blocks"], "toronto": toronto["blocks"]})
-html = """<!doctype html><html><head><meta charset="utf-8"><title>SIMMRA Native WebGL Cockpit</title>
+html = r"""<!doctype html><html><head><meta charset="utf-8"><title>SIMMRA Native WebGL Cockpit</title>
 <style>body{margin:0;overflow:hidden;background:#040914;color:#e2e8f0;font-family:monospace}
 #hud{position:fixed;top:12px;left:12px;z-index:2;background:rgba(4,9,20,.82);border:1px solid #38bdf8;padding:8px 10px;font-size:12px}</style>
 <script src="assets/vendor/three.min.js"></script>
@@ -46,7 +46,9 @@ for (let i = 0; i < 5; i++) {
 }
 const placeGrp = new THREE.Group(); sc.add(placeGrp);
 fetch("/api/placements").then(r => r.ok ? r.json() : []).then(d => {
-  const list = Array.isArray(d) ? d : (Array.isArray(d.items) ? d.items : []);
+  const sectorParam = new URLSearchParams(location.search).get("sector") || "";
+  const rawList = Array.isArray(d) ? d : (Array.isArray(d.items) ? d.items : []);
+  const list = sectorParam ? rawList.filter(it => String(it.sector || "") === sectorParam) : rawList;
   const gltf = THREE.GLTFLoader ? new THREE.GLTFLoader() : null;
   list.forEach((it, idx) => {
     const pxp = Number(it.x ?? (idx - 1) * 40) * 0.25;
