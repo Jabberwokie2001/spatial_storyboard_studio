@@ -115,7 +115,7 @@ def _validate_freeform_ast(code: str) -> str:
         tree = _ast.parse(code)
     except SyntaxError as exc:
         return f'syntax_error:{exc.msg}'
-    allowed_mods = {'bpy', 'bmesh', 'math', 'mathutils', 'sys', 'llm_vocab'}
+    allowed_mods = {'bpy', 'bmesh', 'math', 'mathutils', 'llm_vocab'}
     banned_calls = {'open', 'eval', 'exec', 'compile', '__import__', 'input', 'getattr', 'setattr', 'delattr', 'globals', 'locals', 'vars', 'breakpoint'}
     for node in _ast.walk(tree):
         if isinstance(node, _ast.Import):
@@ -130,7 +130,7 @@ def _validate_freeform_ast(code: str) -> str:
             if node.func.id in banned_calls:
                 return f'disallowed_call:{node.func.id}'
         elif isinstance(node, _ast.Attribute):
-            if node.attr.startswith('__') or node.attr in {'system', 'popen', 'Popen', 'run', 'unlink', 'rmdir', 'rmtree'}:
+            if node.attr.startswith('__') or node.attr in {'modules', 'system', 'popen', 'Popen', 'run', 'unlink', 'rmdir', 'rmtree', 'remove'}:
                 return f'disallowed_attr:{node.attr}'
     if any(tok in code for tok in ('bpy.ops.wm.', 'bpy.ops.script.', 'bpy.ops.preferences.')):
         return 'disallowed_bpy_operator'
@@ -358,9 +358,9 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     if _brief and not _ov:
                         _theme = ''
                     _base_pr = (
-                        'Write ONLY Python for headless Blender 4.x (bpy, bmesh, math, sys). '
+                        'Write ONLY Python for headless Blender 4.x (bpy, bmesh, math). '
                         'Clear the scene and design an original, multi-part 3D model with cohesive RGB Principled BSDF materials (hull, dark trim, glass, emissive glow â€” use numeric (r,g,b) tuples 0..1, never color name strings). '
-                        'Build connected parts using primitive add ops or bmesh, bevel key edges, join mesh objects, and export GLB to sys.argv[-1]. '
+                        'Build connected parts using primitive add ops or bmesh, bevel key edges, join mesh objects, and export GLB to OUT_GLB (predefined string path). '
                         'Subject: '
                         + (f'SEED BASE: import base GLB {str(_seed_glb_abs)} via bpy.ops.import_scene.gltf(filepath=...), keep its outer silhouette bounds, and refine parts + materials. ' if _seed_glb_abs else '')
                         + _brief + _theme
@@ -380,7 +380,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                             continue
                         with _tf.TemporaryDirectory() as _td:
                             _sp_py = pathlib.Path(_td) / f'{sid}.py'
-                            _sp_py.write_text(_code, encoding='utf-8')
+                            _sp_py.write_text('OUT_GLB = ' + repr(str(_glb_abs)) + '\n' + _code, encoding='utf-8')
                             _pr = _sp.run([_bl, '--background', '--factory-startup', '--python', str(_sp_py), '--', str(_glb_abs)], capture_output=True, text=True, timeout=90, cwd=_td)
                         if _pr.returncode == 0 and _glb_abs.is_file() and _glb_abs.stat().st_size > 0:
                             import trimesh as _tm_chk

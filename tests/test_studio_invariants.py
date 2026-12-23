@@ -12,8 +12,10 @@ import visual_hull_carver as vh
 
 class StudioInvariantTests(unittest.TestCase):
     def test_ast_sandbox_accepts_bpy_bmesh_and_blocks_escapes(self):
-        good = "import bpy, bmesh, sys\nbpy.ops.mesh.primitive_cube_add()\n"
+        good = "import bpy, bmesh, math\nbpy.ops.mesh.primitive_cube_add()\n"
         self.assertEqual(ss._validate_freeform_ast(good), "")
+        self.assertTrue(ss._validate_freeform_ast("import sys").startswith("disallowed_import:"))
+        self.assertTrue(ss._validate_freeform_ast("x.modules['os'].remove('a')").startswith("disallowed_attr:"))
         self.assertTrue(ss._validate_freeform_ast("import os\nos.system('dir')").startswith("disallowed_import:"))
         self.assertTrue(ss._validate_freeform_ast("from subprocess import run").startswith("disallowed_import:"))
         self.assertTrue(ss._validate_freeform_ast("open('x', 'w')").startswith("disallowed_call:"))
