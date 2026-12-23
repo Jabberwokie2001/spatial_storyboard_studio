@@ -127,11 +127,12 @@ def _apply_surface_zones(mesh: trimesh.Trimesh, amber: bool = False, seed_palett
     fc = np.asarray(mesh.triangles_center, dtype=np.float64)
     fn = np.asarray(mesh.face_normals, dtype=np.float64)
     rel = (fc - bmin) / span
-    primary, recess, accent = seed_palette if seed_palette is not None else (
-    primary = np.array([224, 172, 92, 255], dtype=np.uint8) if amber else np.array([156, 196, 224, 255], dtype=np.uint8)
-    recess = np.array([48, 56, 72, 255], dtype=np.uint8)
-    accent = np.array([255, 226, 110, 255], dtype=np.uint8) if amber else np.array([86, 240, 220, 255], dtype=np.uint8)
-    )
+    if seed_palette is not None:
+        primary, recess, accent = seed_palette
+    else:
+        primary = np.array([224, 172, 92, 255], dtype=np.uint8) if amber else np.array([156, 196, 224, 255], dtype=np.uint8)
+        recess = np.array([48, 56, 72, 255], dtype=np.uint8)
+        accent = np.array([255, 226, 110, 255], dtype=np.uint8) if amber else np.array([86, 240, 220, 255], dtype=np.uint8)
     colors = np.repeat(primary[None, :], len(mesh.faces), axis=0)
     recess_mask = (fn[:, 1] < -0.25) | (np.abs(fn[:, 0]) > 0.85)
     accent_mask = (rel[:, 2] < 0.12) | ((rel[:, 1] > 0.86) & (rel[:, 2] < 0.55))
