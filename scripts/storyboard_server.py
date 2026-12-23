@@ -172,6 +172,9 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
         if u.path == '/api/state':
             proj = urllib.parse.parse_qs(u.query).get('project', ['sky_mmo'])[0]
             return self._json(200, {'project': proj, 'state': load_db().get('projects', {}).get(proj)})
+        if u.path == '/api/placements':
+            f = STUDIO_ROOT / 'ledgers' / 'sky_mmo_scene_placements.json'
+            return self._json(200, {'items': json.loads(f.read_text(encoding='utf-8')) if f.exists() else None})
         if u.path == '/api/tools':
             return self._json(200, {'tools': TOOL_REGISTRY})
         if u.path == '/api/slices':
@@ -209,6 +212,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     'z': float(it.get('z', -3300 - idx * 120)),
                     'scale': float(it.get('scale', 1.6)),
                     'color': str(it.get('color', '#facc15')),
+                    **{k: str(it.get(k) or '')[:200] for k in ('sector', 'name', 'kind', 'model')},
+                    'rules': [str(r)[:400] for r in (it.get('rules') or [])][:12],
                 })
             out_p = STUDIO_ROOT / 'ledgers' / 'sky_mmo_scene_placements.json'
             out_p.parent.mkdir(parents=True, exist_ok=True)
