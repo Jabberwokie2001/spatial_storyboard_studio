@@ -139,5 +139,15 @@ class StudioInvariantTests(unittest.TestCase):
             loaded = sb.load_colored(glb_p)
             self.assertEqual(len(loaded.faces), len(box.faces))
 
+    def test_scene_schema_v1_roundtrip(self):
+        import scene_schema as sc
+        sample = [{'id': 'FLY_tech_00_interceptor', 'x': 10, 'y': 20, 'z': -30, 'sector': '7.1.1/1.1.1/1.2', 'rules': ['beacon']}]
+        doc = sc.from_placements(sample, sector='7.1.1/1.1.1/1.2', tile_overrides={'24,24': 'grate'})
+        self.assertEqual(doc['version'], 1)
+        self.assertEqual(doc['entities'][0]['reps']['glb'], 'flyer_out/FLY_tech_00_interceptor.glb')
+        rt = sc.to_placements(doc)
+        self.assertEqual(len(rt), 1)
+        self.assertEqual(rt[0]['model'], 'flyer_out/FLY_tech_00_interceptor.glb')
+
 if __name__ == "__main__":
     unittest.main()
