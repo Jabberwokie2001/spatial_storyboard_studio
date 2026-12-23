@@ -523,7 +523,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                         _img_arg = f'circle3_scratch/{_cname}'
                 _use_amber = ('amber' in blob) or (_req_tool == 'amber-zones')
                 try:
-                    res = build_iterative_step(sid, img_rel=_img_arg, prev_glb_rel=_prev_arg, amber=_use_amber, max_tris=_mt, stage=_stg, allow_primitive=not (_img_arg or _prev_arg))
+                    res = build_iterative_step(sid, notes=notes_s, img_rel=_img_arg, prev_glb_rel=_prev_arg, amber=_use_amber, max_tris=_mt, stage=_stg, allow_primitive=not (_img_arg or _prev_arg))
                     img_rel = res['img']
                     extra = f" [GLB {res['triangles']} tris blender={res['blender']} -> {res['glb']}]"
                 except ValueError as _ve:
