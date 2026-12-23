@@ -101,6 +101,29 @@ def _apply_secondary_attachments(mesh: trimesh.Trimesh) -> trimesh.Trimesh:
     out.fix_normals()
     return out
 
+_NAMED_RGB = {
+    'blue':, 'cobalt':, 'cyan':, 'teal': [45, 175, 165],
+    'grey':, 'gray':, 'silver': [186, 194, 206],
+    'black':, 'white': [235, 238, 242],
+    'red':, 'crimson':, 'orange': [228, 128, 44],
+    'amber':, 'gold':, 'yellow': [242, 218, 86],
+    'green':, 'purple': [148, 92, 212],
+}
+
+def _parse_note_palette(notes: str):
+    import re as _re_np
+    found = []
+    for w in _re_np.findall(r'[a-z]+', str(notes or '').lower()):
+        if w in _NAMED_RGB and w not in [k for k, _ in found]:
+            found.append((w, _NAMED_RGB[w]))
+    if not found:
+        return None
+    cols = [np.array(rgb +, dtype=np.uint8) for _, rgb in found]
+    primary = cols[0]
+    recess = cols[1] if len(cols) > 1 else np.array([48, 56, 72, 255], dtype=np.uint8)
+    accent = cols[2] if len(cols) > 2 else cols[-1]
+    return (primary, recess, accent)
+
 def _extract_seed_palette(img_rel: str):
     if not img_rel:
         return None
@@ -185,7 +208,7 @@ def _safe_out_path(rel: str):
         raise ValueError(f'input_path_outside_out:{raw[:40]}')
     return cand
 
-def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', smooth_iters: int = 3, grid: int = 48, amber: bool = False, max_tris: int = 12000, passes: int = 3, voxel_size: float = 0.024, remesh: bool = True, stage: str = 'auto', allow_primitive: bool = False) -> dict:
+def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', smooth_iters: int = 3, grid: int = 48, amber: bool = False, notes: str = '', max_tris: int = 12000, passes: int = 3, voxel_size: float = 0.024, remesh: bool = True, stage: str = 'auto', allow_primitive: bool = False) -> dict:
     if not prev_glb_rel and img_rel:
         _stem = pathlib.Path(img_rel.split('?')[0]).stem
         for _pref in ('turntable8_', 'card_'):
@@ -239,7 +262,7 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
         mesh = _apply_secondary_attachments(mesh)
         mesh = _apply_surface_markers(mesh)
     if stage in ('auto', 'zones'):
-        mesh = _apply_surface_zones(mesh, amber=amber, seed_palette=_extract_seed_palette(img_rel))
+        mesh = _apply_surface_zones(mesh, amber=amber, seed_palette=_parse_note_palette(notes) or _extract_seed_palette(img_rel))
     mesh.fix_normals()
     if not _SID_RE.match(str(sid)):
         raise ValueError(f'invalid artifact sid: {sid}')
