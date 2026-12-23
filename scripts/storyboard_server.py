@@ -233,11 +233,19 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             im = _PIL_ip.open(src_f).convert('RGBA')
             im = _IE_ip.Contrast(im).enhance(contrast)
             arr = _np_ip.asarray(im, dtype=_np_ip.uint8).copy()
-            luma = (0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2])
-            bg = (arr[:, :, 3] < 16) | (luma < thresh)
+            rgb = arr[:, :, :3].astype(_np_ip.float32)
+            corners = _np_ip.concatenate([rgb[0, :, :], rgb[-1, :, :], rgb[:, 0, :], rgb[:, -1, :]], axis=0)
+            bg_col = _np_ip.median(corners, axis=0)
+            dist = _np_ip.linalg.norm(rgb - bg_col, axis=2)
+            bg = (arr[:, :, 3] < 16) | (dist < max(18.0, float(thresh)))
             arr[bg, 3] = 0
             ys, xs = _np_ip.where(arr[:, :, 3] > 0)
-            out_im = _PIL_ip.fromarray(arr, mode='RGBA')
+            if bool(body.get('white_bg', True)):
+                alpha = (arr[:, :, 3:4].astype(_np_ip.float32)) / 255.0
+                comp = _np_ip.clip(rgb * alpha + 255.0 * (1.0 - alpha), 0, 255).astype(_np_ip.uint8)
+                out_im = _PIL_ip.fromarray(comp, mode='RGB')
+            else:
+                out_im = _PIL_ip.fromarray(arr, mode='RGBA')
             if len(xs) > 0 and len(ys) > 0:
                 pad = 4
                 out_im = out_im.crop((max(0, int(xs.min()) - pad), max(0, int(ys.min()) - pad), min(out_im.width, int(xs.max()) + pad + 1), min(out_im.height, int(ys.max()) + pad + 1)))
