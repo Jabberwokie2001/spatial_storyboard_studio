@@ -3,7 +3,7 @@
 #hud{position:fixed;top:12px;left:12px;z-index:2;background:rgba(4,9,20,.82);border:1px solid #38bdf8;padding:8px 10px;font-size:12px}</style>
 <script src="assets/vendor/three.min.js"></script>
 <script src="assets/vendor/GLTFLoader.js"></script>
-</head><body><div id="hud"><b>SIMMRA WEBGL COCKPIT</b> | <span id="stat">READY</span> | <span id="gates">GATES 0/5</span> | Click steer, W/S thrust, A/D yaw, V cam, C city</div>
+</head><body><div id="hud"><b>SIMMRA WEBGL COCKPIT</b> | <span id="stat">READY</span> | <span id="gates">GATES 0/5</span> | <span id="zone">ZONE BASE</span> | Click steer, W/S thrust, A/D yaw, V cam, C city</div>
 <script>
 const CITIES = {"ottawa": [{"x": -56, "z": -35, "w": 6, "d": 6, "h": 10}, {"x": -42, "z": -53, "w": 6, "d": 6, "h": 16}, {"x": -28, "z": -71, "w": 6, "d": 6, "h": 22}, {"x": -14, "z": -35, "w": 6, "d": 6, "h": 28}, {"x": 0, "z": -53, "w": 6, "d": 6, "h": 10}, {"x": 14, "z": -71, "w": 6, "d": 6, "h": 16}, {"x": 28, "z": -35, "w": 6, "d": 6, "h": 22}, {"x": 42, "z": -53, "w": 6, "d": 6, "h": 28}, {"x": 56, "z": -71, "w": 6, "d": 6, "h": 10}], "toronto": [{"x": -56, "z": -35, "w": 6, "d": 6, "h": 10}, {"x": -42, "z": -53, "w": 6, "d": 6, "h": 16}, {"x": -28, "z": -71, "w": 6, "d": 6, "h": 22}, {"x": -14, "z": -35, "w": 6, "d": 6, "h": 28}, {"x": 0, "z": -53, "w": 6, "d": 6, "h": 10}, {"x": 14, "z": -71, "w": 6, "d": 6, "h": 16}, {"x": 28, "z": -35, "w": 6, "d": 6, "h": 22}, {"x": 42, "z": -53, "w": 6, "d": 6, "h": 28}, {"x": 56, "z": -71, "w": 6, "d": 6, "h": 10}]}; let city = "ottawa", camMode = 0, yaw = 0, pitch = 0, thr = 0.55;
 let px = 0, py = 18, pz = 28, gatesHit = 0;
@@ -30,7 +30,8 @@ const placeGrp = new THREE.Group(); sc.add(placeGrp);
 fetch("/api/placements").then(r => r.ok ? r.json() : []).then(d => {
   const sectorParam = new URLSearchParams(location.search).get("sector") || "";
   const rawList = Array.isArray(d) ? d : (Array.isArray(d.items) ? d.items : []);
-  const list = sectorParam ? rawList.filter(it => String(it.sector || "") === sectorParam) : rawList;
+  window._PLACEMENTS = sectorParam ? rawList.filter(it => String(it.sector || "") === sectorParam) : rawList;
+  const list = window._PLACEMENTS;
   const gltf = THREE.GLTFLoader ? new THREE.GLTFLoader() : null;
   list.forEach((it, idx) => {
     const pxp = Number(it.x ?? (idx - 1) * 40) * 0.25;
@@ -75,6 +76,15 @@ function loop() {
   if (camMode === 0) { cam.position.set(px + fx * 6, py + fy * 6 + 3, pz + fz * 6); cam.lookAt(px + fx * 200, py + fy * 200, pz + fz * 200); }
   else { cam.position.set(px - fx * 26, py - fy * 14 + 9, pz - fz * 26); cam.lookAt(px + fx * 80, py + fy * 80, pz + fz * 80); }
   hoops.forEach(h => { if (!h.hit && h.m.position.distanceTo(player.position) < 15) { h.hit = true; h.m.material.color.setHex(0xfacc15); gatesHit++; document.getElementById("gates").textContent = "GATES " + gatesHit + "/5"; } });
+  let zGrav = 0, zTop = null, zHits = 0;
+  for (const it of (window._PLACEMENTS || [])) {
+    const v = { radius: 800 };
+    String((it.rules || []).join(" ")).replace(/\b(gravity|top_speed|radius)\s*[=:]\s*(-?[\d.]+)/gi, (_, k, val) => { v[k.toLowerCase()] = Number(val); });
+    const dx = px - Number(it.x || 0) * 0.25, dz = pz - Number(it.z || 0) * 0.05;
+    if (Math.hypot(dx, dz) <= v.radius * 0.25) { zHits++; if (v.gravity) zGrav += v.gravity; if (v.top_speed != null) zTop = zTop == null ? v.top_speed : Math.min(zTop, v.top_speed); }
+  }
+  const zEl = document.getElementById("zone");
+  if (zEl) zEl.textContent = zHits ? ("ZONE " + zHits + " g=" + zGrav.toFixed(1) + (zTop != null ? " cap=" + zTop : "")) : "ZONE BASE";
   ren.render(sc, cam);
 }
 loop();
