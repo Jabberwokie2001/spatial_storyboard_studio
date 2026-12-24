@@ -20,6 +20,9 @@ def _find_blender() -> str | None:
     b = shutil.which("blender")
     if b:
         return b
+    mac_b = pathlib.Path("/Applications/Blender.app/Contents/MacOS/Blender")
+    if mac_b.is_file():
+        return str(mac_b)
     pf = pathlib.Path(r"C:\Program Files\Blender Foundation")
     hits = sorted(pf.glob('*/blender.exe')) if pf.exists() else []
     return str(hits[-1]) if hits else None
