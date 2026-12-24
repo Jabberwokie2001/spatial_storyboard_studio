@@ -28,7 +28,7 @@ Spatial Storyboard Studio is an open-source local prototype connecting three vie
   - Select `TILE:stone`, `TILE:grate`, `TILE:moss`, or `TILE:water` to paint terrain overrides (saved in `localStorage` under `tile_overrides`).
   - Publish placements to `ledgers/sky_mmo_scene_placements.json` (`POST /api/placements`) and jump directly into `simmra_fighter_cockpit.html?sector=<sector>`.
 - **Cockpit (`http://localhost:8091/simmra_fighter_cockpit.html`):**
-  - Click the canvas for pointer-lock steering, use `I`/`K` for pitch, `H`/`J` for roll/bank, `Y`/`U` for yaw, `8`/`7` for throttle (`6` zeroes throttle), `T` for rocket, `9` to reset, `0` to toggle cockpit vs. chase camera, and `G` to swap city block sets (OS modifier chords are ignored so `Win+Shift+S` does not interfere).
+  - Click the canvas for pointer-lock steering, use `I`/`K` for pitch, `Y`/`U` for roll/bank, `H`/`J` for yaw, `8`/`7` for throttle (`6` zeroes throttle), `T` for rocket, `9` to reset, `0` to toggle cockpit vs. chase camera, and `G` to swap city block sets (OS modifier chords are ignored so `Win+Shift+S` does not interfere).
   - Pass `?glb=<relative-path>` to inspect a specific mesh or `?sector=<sector>` to filter `/api/placements`.
 
 ## Prototype Expectations

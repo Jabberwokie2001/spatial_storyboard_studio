@@ -8,7 +8,7 @@
 
 <script src="assets/vendor/GLTFLoader.js"></script>
 
-</head><body><div id="hud"><b>SIMMRA WEBGL COCKPIT</b> | <span id="stat">READY</span> | <span id="gates">GATES 0/5</span> | <span id="zone">ZONE BASE</span> | I/K pitch, H/J roll/bank, Y/U yaw, 8/7 throttle, 6 zero thr, T rocket, 9 reset, 0 cam, G city</div>
+</head><body><div id="hud"><b>SIMMRA WEBGL COCKPIT</b> | <span id="stat">READY</span> | <span id="gates">GATES 0/5</span> | <span id="zone">ZONE BASE</span> | I/K pitch, Y/U roll/bank, H/J yaw, 8/7 throttle, 6 zero thr, T rocket, 9 reset, 0 cam, G city</div>
 
 <script>
 
@@ -256,10 +256,10 @@ function loop() {
   if (keys.i) pitch = Math.max(-1.15, pitch - 0.02);
   if (keys.k) pitch = Math.min(1.15, pitch + 0.02);
   pitch = Math.max(-1.15, Math.min(1.15, pitch - my * 0.016));
-  if (keys.h) roll = Math.min(1.2, roll + 0.032);
-  if (keys.j) roll = Math.max(-1.2, roll - 0.032);
-  if (!keys.h && !keys.j) roll *= 0.88;
-  if (keys.y) yaw += 0.032; if (keys.u) yaw -= 0.032;
+  if (keys.y) roll = Math.min(1.2, roll + 0.032);
+  if (keys.u) roll = Math.max(-1.2, roll - 0.032);
+  if (!keys.y && !keys.u) roll *= 0.88;
+  if (keys.h) yaw += 0.032; if (keys.j) yaw -= 0.032;
   yaw += Math.sin(roll) * 0.022 - mx * 0.012;
   if (keys["8"]) thr = Math.min(1.0, thr + 0.03);
   if (keys["7"]) thr = Math.max(-1.0, thr - 0.03);
