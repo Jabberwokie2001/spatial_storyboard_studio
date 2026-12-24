@@ -12,7 +12,7 @@
 
 <script>
 
-const CITIES = {"ottawa": [{"x": -56, "z": -35, "w": 6, "d": 6, "h": 10}, {"x": -42, "z": -53, "w": 6, "d": 6, "h": 16}, {"x": -28, "z": -71, "w": 6, "d": 6, "h": 22}, {"x": -14, "z": -35, "w": 6, "d": 6, "h": 28}, {"x": 0, "z": -53, "w": 6, "d": 6, "h": 10}, {"x": 14, "z": -71, "w": 6, "d": 6, "h": 16}, {"x": 28, "z": -35, "w": 6, "d": 6, "h": 22}, {"x": 42, "z": -53, "w": 6, "d": 6, "h": 28}, {"x": 56, "z": -71, "w": 6, "d": 6, "h": 10}], "toronto": [{"x": -56, "z": -35, "w": 6, "d": 6, "h": 10}, {"x": -42, "z": -53, "w": 6, "d": 6, "h": 16}, {"x": -28, "z": -71, "w": 6, "d": 6, "h": 22}, {"x": -14, "z": -35, "w": 6, "d": 6, "h": 28}, {"x": 0, "z": -53, "w": 6, "d": 6, "h": 10}, {"x": 14, "z": -71, "w": 6, "d": 6, "h": 16}, {"x": 28, "z": -35, "w": 6, "d": 6, "h": 22}, {"x": 42, "z": -53, "w": 6, "d": 6, "h": 28}, {"x": 56, "z": -71, "w": 6, "d": 6, "h": 10}]}; let city = "ottawa", camMode = 0, yaw = 0, pitch = 0, roll = 0, thr = 0.55;
+const CITIES = {"ottawa": [{"x": -56, "z": -35, "w": 6, "d": 6, "h": 10}, {"x": -42, "z": -53, "w": 6, "d": 6, "h": 16}, {"x": -28, "z": -71, "w": 6, "d": 6, "h": 22}, {"x": -14, "z": -35, "w": 6, "d": 6, "h": 28}, {"x": 0, "z": -53, "w": 6, "d": 6, "h": 10}, {"x": 14, "z": -71, "w": 6, "d": 6, "h": 16}, {"x": 28, "z": -35, "w": 6, "d": 6, "h": 22}, {"x": 42, "z": -53, "w": 6, "d": 6, "h": 28}, {"x": 56, "z": -71, "w": 6, "d": 6, "h": 10}], "toronto": [{"x": -56, "z": -35, "w": 6, "d": 6, "h": 10}, {"x": -42, "z": -53, "w": 6, "d": 6, "h": 16}, {"x": -28, "z": -71, "w": 6, "d": 6, "h": 22}, {"x": -14, "z": -35, "w": 6, "d": 6, "h": 28}, {"x": 0, "z": -53, "w": 6, "d": 6, "h": 10}, {"x": 14, "z": -71, "w": 6, "d": 6, "h": 16}, {"x": 28, "z": -35, "w": 6, "d": 6, "h": 22}, {"x": 42, "z": -53, "w": 6, "d": 6, "h": 28}, {"x": 56, "z": -71, "w": 6, "d": 6, "h": 10}]}; let city = "ottawa", camMode = 0, yaw = 0, pitch = 0, roll = 0, thr = 0.55, mxN = 0, myN = 0;
 
 let px = 0, py = 18, pz = 28, gatesHit = 0;
 
@@ -210,7 +210,12 @@ let _vfxPrev = performance.now();
   requestAnimationFrame(_stepRockets);
 })(performance.now());
 
-addEventListener("mousemove", e => { if (document.pointerLockElement === ren.domElement) { yaw -= e.movementX * 0.0024; pitch = Math.max(-1.1, Math.min(1.1, pitch - e.movementY * 0.0024)); } });
+addEventListener("mousemove", e => {
+  mxN = Math.max(-1, Math.min(1, (e.clientX - innerWidth * 0.5) / (innerWidth * 0.38)));
+  myN = Math.max(-1, Math.min(1, (e.clientY - innerHeight * 0.5) / (innerHeight * 0.38)));
+  if (document.pointerLockElement === ren.domElement) { yaw -= e.movementX * 0.0024; pitch = Math.max(-1.15, Math.min(1.15, pitch - e.movementY * 0.0024)); }
+});
+addEventListener("wheel", e => { thr = Math.max(-1, Math.min(1, +(thr + (e.deltaY < 0 ? 0.08 : -0.08)).toFixed(2))); });
 
 const keys = {};
 
@@ -236,23 +241,32 @@ function loop() {
 
   requestAnimationFrame(loop);
 
-  if (keys.w) pitch = Math.max(-1.1, pitch - 0.02);
-  if (keys.s) pitch = Math.min(1.1, pitch + 0.02);
+  const _gp = (navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean)[0] : null);
+  if (_gp) {
+    const _dz = v => Math.abs(v || 0) < 0.12 ? 0 : v;
+    yaw -= _dz(_gp.axes[0]) * 0.045;
+    const _ly = _dz(_gp.axes[1]); if (_ly) thr = Math.max(-1, Math.min(1, +(thr - _ly * 0.03).toFixed(3)));
+    roll += (_dz(_gp.axes[2]) * 0.65 - roll) * 0.2;
+  }
+  const mx = Math.abs(mxN) < 0.12 ? 0 : mxN, my = Math.abs(myN) < 0.12 ? 0 : myN;
+  if (keys.w) pitch = Math.max(-1.15, pitch - 0.02);
+  if (keys.s) pitch = Math.min(1.15, pitch + 0.02);
+  pitch = Math.max(-1.15, Math.min(1.15, pitch - my * 0.016));
   if (keys.a) roll = Math.min(1.2, roll + 0.032);
   if (keys.d) roll = Math.max(-1.2, roll - 0.032);
-  if (!keys.a && !keys.d) roll *= 0.92;
-  if (keys.q) yaw += 0.026; if (keys.e) yaw -= 0.026;
-  yaw += Math.sin(roll) * 0.022;
-  if (keys.shift) thr = Math.min(1.8, thr + 0.025);
-  if (keys.control) thr = Math.max(0.05, thr - 0.025);
+  if (!keys.a && !keys.d) roll *= 0.88;
+  if (keys.q) yaw += 0.032; if (keys.e) yaw -= 0.032;
+  yaw += Math.sin(roll) * 0.022 - mx * 0.012;
+  if (keys.shift) thr = Math.min(1.0, thr + 0.03);
+  if (keys.control) thr = Math.max(-1.0, thr - 0.03);
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-  const fx = -sy * cp, fy = sp, fz = -cy * cp;
-  px += fx * thr; py = Math.max(3, py + fy * thr); pz += fz * thr;
+  const fx = -sy * cp, fy = sp, fz = -cy * cp, rx = cy, rz = -sy;
+  px += fx * thr + rx * (mx * Math.abs(thr) * 0.45); py = Math.max(3, py + fy * thr); pz += fz * thr + rz * (mx * Math.abs(thr) * 0.45);
   player.position.set(px, py, pz); player.rotation.y = yaw; player.rotation.x = pitch; player.rotation.z = roll;
 
   if (camMode === 0) { cam.position.set(px + fx * 6, py + fy * 6 + 3, pz + fz * 6); cam.lookAt(px + fx * 200, py + fy * 200, pz + fz * 200); }
 
-  else { cam.position.set(px - fx * 26, py - fy * 14 + 9, pz - fz * 26); cam.lookAt(px + fx * 80, py + fy * 80, pz + fz * 80); }
+  else { cam.position.set(px - fx * 26, py - fy * 14 + 9, pz - fz * 26); cam.lookAt(px + fx * 80, py + fy * 80, pz + fz * 80); cam.rotation.z += roll * 0.35; }
 
   hoops.forEach(h => { if (!h.hit && h.m.position.distanceTo(player.position) < 15) { h.hit = true; h.m.material.color.setHex(0xfacc15); gatesHit++; document.getElementById("gates").textContent = "GATES " + gatesHit + "/5"; } });
 
