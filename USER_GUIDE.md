@@ -21,14 +21,14 @@ Spatial Storyboard Studio is an open-source local prototype connecting three vie
 ## Core Controls
 
 - **Canvas (`http://localhost:8091/spatial_storyboard_studio.html`):**
-  - Click any card's `Prep`, `Agent Step`, or `Best Ball` button to branch a child card directly from that card (you can rework any earlier card, not only the newest one).
+  - Click any card's `Prep`, `Agent Step`, or `Best Ball` button to branch a child card directly from that card (you can rework any earlier card, not only the newest one). Single generated cards spawn beside the parent in a 3-row column (`+310px` X, `250px` Y step, wrapping every 3 rows), and `sprite-8dir` slices the turntable strip into 8 separate view cards (`0deg` to `315deg` in `45deg` steps) laid out in a `4x2` grid beside the parent.
   - Click `Approve` on a card to mark it ready, then cycle `Layer: draft` -> `final` -> `overlay` in the top bar to hide or dim working drafts.
   - Drag the top or bottom bar by empty space (or click `_` on either bar) to keep the left `LIBRARY` drawer clear.
 - **Diorama (`http://localhost:8091/sky_mmo_iso_diorama.html`):**
   - Select `TILE:stone`, `TILE:grate`, `TILE:moss`, or `TILE:water` to paint terrain overrides (saved in `localStorage` under `tile_overrides`).
   - Publish placements to `ledgers/sky_mmo_scene_placements.json` (`POST /api/placements`) and jump directly into `simmra_fighter_cockpit.html?sector=<sector>`.
 - **Cockpit (`http://localhost:8091/simmra_fighter_cockpit.html`):**
-  - Click the canvas for pointer-lock steering, use `W`/`S` for thrust, `A`/`D` for yaw, `V` to toggle cockpit vs. chase camera, and `C` to swap city block sets.
+  - Click the canvas for pointer-lock steering, use `I`/`K` for pitch, `H`/`J` for roll/bank, `Y`/`U` for yaw, `8`/`7` for throttle (`6` zeroes throttle), `T` for rocket, `9` to reset, `0` to toggle cockpit vs. chase camera, and `G` to swap city block sets (OS modifier chords are ignored so `Win+Shift+S` does not interfere).
   - Pass `?glb=<relative-path>` to inspect a specific mesh or `?sector=<sector>` to filter `/api/placements`.
 
 ## Prototype Expectations

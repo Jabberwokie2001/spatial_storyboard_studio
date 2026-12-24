@@ -564,7 +564,20 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     except (OSError, ValueError):
                         _ascii = '(ascii preview unavailable)'
                     _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Asset') + ' [8dir+ascii]', 'img': _strip_rel, 'txt': f'8-dir strip -> {_strip_rel} (from {_grel})\n{_ascii}', 'st': ''}
-                    return self._json(200, {'ok': True, 'next_node': _nxt})
+                    _views = []
+                    try:
+                        from PIL import Image as _ImV
+                        _st_im = _ImV.open(OUT / _strip_rel)
+                        _sw, _sh = _st_im.size
+                        _fw = max(1, _sw // 8)
+                        _bx, _by = int(nd.get('x', 100)) + 310, int(nd.get('y', 100))
+                        for _vi in range(8):
+                            _vrel = f'storyboard_exports/turntable8_{sid}_v{_vi}.png'
+                            _st_im.crop((_vi * _fw, 0, _sw if _vi == 7 else (_vi + 1) * _fw, _sh)).save(OUT / _vrel)
+                            _views.append({'id': f'{sid}_v{_vi}', 'x': _bx + (_vi % 4) * 290, 'y': _by + (_vi // 4) * 260, 't': f'{title_s or "Asset"} [{_vi * 45}deg]', 'img': _vrel, 'txt': f'8dir view {_vi * 45}deg -> {_grel}', 'st': ''})
+                    except (OSError, ValueError):
+                        _views = []
+                    return self._json(200, {'ok': True, 'next_node': _views[0] if _views else _nxt, 'next_nodes': _views or [_nxt]})
                 if _req_tool in ('forge-flyer', 'forge-npc'):
                     import subprocess as _sp
                     from iterative_mesh_step import _find_blender

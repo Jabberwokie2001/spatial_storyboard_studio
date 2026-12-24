@@ -8,7 +8,7 @@
 
 <script src="assets/vendor/GLTFLoader.js"></script>
 
-</head><body><div id="hud"><b>SIMMRA WEBGL COCKPIT</b> | <span id="stat">READY</span> | <span id="gates">GATES 0/5</span> | <span id="zone">ZONE BASE</span> | W/S pitch, A/D roll/bank, Q/E yaw, Shift/Ctrl throttle, Space rocket, R reset, V cam, C city</div>
+</head><body><div id="hud"><b>SIMMRA WEBGL COCKPIT</b> | <span id="stat">READY</span> | <span id="gates">GATES 0/5</span> | <span id="zone">ZONE BASE</span> | I/K pitch, H/J roll/bank, Y/U yaw, 8/7 throttle, 6 zero thr, T rocket, 9 reset, 0 cam, G city</div>
 
 <script>
 
@@ -220,11 +220,13 @@ addEventListener("wheel", e => { thr = Math.max(-1, Math.min(1, +(thr + (e.delta
 const keys = {};
 
 addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) { for (const x in keys) keys[x] = false; return; }
   const k = e.key.toLowerCase(); keys[k] = true;
-  if (k === "c") { city = city === "ottawa" ? "toronto" : "ottawa"; rebuildCity(); }
-  if (k === "v") { camMode = (camMode + 1) % 2; }
-  if (k === "r") { px = 0; py = 18; pz = 12; yaw = 0; pitch = 0; roll = 0; thr = 0.55; }
-  if (e.code === "Space") {
+  if (k === "g") { city = city === "ottawa" ? "toronto" : "ottawa"; rebuildCity(); }
+  if (k === "0") { camMode = (camMode + 1) % 2; }
+  if (k === "6") { thr = 0; }
+  if (k === "9") { px = 0; py = 18; pz = 12; yaw = 0; pitch = 0; roll = 0; thr = 0.55; }
+  if (k === "t") {
     e.preventDefault();
     const pool = hoops.filter(h => !h.hit).map(h => h.m).concat(placeGrp.children);
     let best = null, bestD = Infinity;
@@ -249,16 +251,16 @@ function loop() {
     roll += (_dz(_gp.axes[2]) * 0.65 - roll) * 0.2;
   }
   const mx = Math.abs(mxN) < 0.12 ? 0 : mxN, my = Math.abs(myN) < 0.12 ? 0 : myN;
-  if (keys.w) pitch = Math.max(-1.15, pitch - 0.02);
-  if (keys.s) pitch = Math.min(1.15, pitch + 0.02);
+  if (keys.i) pitch = Math.max(-1.15, pitch - 0.02);
+  if (keys.k) pitch = Math.min(1.15, pitch + 0.02);
   pitch = Math.max(-1.15, Math.min(1.15, pitch - my * 0.016));
-  if (keys.a) roll = Math.min(1.2, roll + 0.032);
-  if (keys.d) roll = Math.max(-1.2, roll - 0.032);
-  if (!keys.a && !keys.d) roll *= 0.88;
-  if (keys.q) yaw += 0.032; if (keys.e) yaw -= 0.032;
+  if (keys.h) roll = Math.min(1.2, roll + 0.032);
+  if (keys.j) roll = Math.max(-1.2, roll - 0.032);
+  if (!keys.h && !keys.j) roll *= 0.88;
+  if (keys.y) yaw += 0.032; if (keys.u) yaw -= 0.032;
   yaw += Math.sin(roll) * 0.022 - mx * 0.012;
-  if (keys.shift) thr = Math.min(1.0, thr + 0.03);
-  if (keys.control) thr = Math.max(-1.0, thr - 0.03);
+  if (keys["8"]) thr = Math.min(1.0, thr + 0.03);
+  if (keys["7"]) thr = Math.max(-1.0, thr - 0.03);
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
   const fx = -sy * cp, fy = sp, fz = -cy * cp, rx = cy, rz = -sy;
   px += fx * thr + rx * (mx * Math.abs(thr) * 0.45); py = Math.max(3, py + fy * thr); pz += fz * thr + rz * (mx * Math.abs(thr) * 0.45);
