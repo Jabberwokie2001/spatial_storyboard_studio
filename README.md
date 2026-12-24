@@ -43,6 +43,10 @@ This tool is built to stay calm, legible, and forgiving during long creative ses
 - **Human-in-the-loop pacing:** Keep deliberate checkpoints between steps so exploration stays legible, fast to fail softly, and easy to steer.
 - **Shared openly (`MIT`):** Published so others can reuse the scaffolding, customize visual assets and worlds at low cost, and build from working pieces instead of starting over—be safe and have fun.
 
+## Scope & External Adapters
+- This MIT repository is an intentional clean-room export of the standalone local workbench (`storyboard_server.py`, Canvas, Diorama, and Three.js Cockpit).
+- Project-specific and cross-system integrations—including multi-node task routing, formal verification harnesses (`Lean 4` / `Z3`), regional GIS/digital-twin adapters, and native `Rust`/C-ABI simulation kernels—live in a separate workspace and connect only through local files or HTTP routes.
+
 ## Running Tests
 ```powershell
 python tests/test_studio_invariants.py -v
