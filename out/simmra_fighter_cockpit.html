@@ -8,11 +8,11 @@
 
 <script src="assets/vendor/GLTFLoader.js"></script>
 
-</head><body><div id="hud"><b>SIMMRA WEBGL COCKPIT</b> | <span id="stat">READY</span> | <span id="gates">GATES 0/5</span> | <span id="zone">ZONE BASE</span> | Click steer, W/S thrust, A/D yaw, V cam, C city</div>
+</head><body><div id="hud"><b>SIMMRA WEBGL COCKPIT</b> | <span id="stat">READY</span> | <span id="gates">GATES 0/5</span> | <span id="zone">ZONE BASE</span> | W/S pitch, A/D roll/bank, Q/E yaw, Shift/Ctrl throttle, Space rocket, R reset, V cam, C city</div>
 
 <script>
 
-const CITIES = {"ottawa": [{"x": -56, "z": -35, "w": 6, "d": 6, "h": 10}, {"x": -42, "z": -53, "w": 6, "d": 6, "h": 16}, {"x": -28, "z": -71, "w": 6, "d": 6, "h": 22}, {"x": -14, "z": -35, "w": 6, "d": 6, "h": 28}, {"x": 0, "z": -53, "w": 6, "d": 6, "h": 10}, {"x": 14, "z": -71, "w": 6, "d": 6, "h": 16}, {"x": 28, "z": -35, "w": 6, "d": 6, "h": 22}, {"x": 42, "z": -53, "w": 6, "d": 6, "h": 28}, {"x": 56, "z": -71, "w": 6, "d": 6, "h": 10}], "toronto": [{"x": -56, "z": -35, "w": 6, "d": 6, "h": 10}, {"x": -42, "z": -53, "w": 6, "d": 6, "h": 16}, {"x": -28, "z": -71, "w": 6, "d": 6, "h": 22}, {"x": -14, "z": -35, "w": 6, "d": 6, "h": 28}, {"x": 0, "z": -53, "w": 6, "d": 6, "h": 10}, {"x": 14, "z": -71, "w": 6, "d": 6, "h": 16}, {"x": 28, "z": -35, "w": 6, "d": 6, "h": 22}, {"x": 42, "z": -53, "w": 6, "d": 6, "h": 28}, {"x": 56, "z": -71, "w": 6, "d": 6, "h": 10}]}; let city = "ottawa", camMode = 0, yaw = 0, pitch = 0, thr = 0.55;
+const CITIES = {"ottawa": [{"x": -56, "z": -35, "w": 6, "d": 6, "h": 10}, {"x": -42, "z": -53, "w": 6, "d": 6, "h": 16}, {"x": -28, "z": -71, "w": 6, "d": 6, "h": 22}, {"x": -14, "z": -35, "w": 6, "d": 6, "h": 28}, {"x": 0, "z": -53, "w": 6, "d": 6, "h": 10}, {"x": 14, "z": -71, "w": 6, "d": 6, "h": 16}, {"x": 28, "z": -35, "w": 6, "d": 6, "h": 22}, {"x": 42, "z": -53, "w": 6, "d": 6, "h": 28}, {"x": 56, "z": -71, "w": 6, "d": 6, "h": 10}], "toronto": [{"x": -56, "z": -35, "w": 6, "d": 6, "h": 10}, {"x": -42, "z": -53, "w": 6, "d": 6, "h": 16}, {"x": -28, "z": -71, "w": 6, "d": 6, "h": 22}, {"x": -14, "z": -35, "w": 6, "d": 6, "h": 28}, {"x": 0, "z": -53, "w": 6, "d": 6, "h": 10}, {"x": 14, "z": -71, "w": 6, "d": 6, "h": 16}, {"x": 28, "z": -35, "w": 6, "d": 6, "h": 22}, {"x": 42, "z": -53, "w": 6, "d": 6, "h": 28}, {"x": 56, "z": -71, "w": 6, "d": 6, "h": 10}]}; let city = "ottawa", camMode = 0, yaw = 0, pitch = 0, roll = 0, thr = 0.55;
 
 let px = 0, py = 18, pz = 28, gatesHit = 0;
 
@@ -214,7 +214,19 @@ addEventListener("mousemove", e => { if (document.pointerLockElement === ren.dom
 
 const keys = {};
 
-addEventListener("keydown", e => { const k = e.key.toLowerCase(); keys[k] = true; if (k === "c") { city = city === "ottawa" ? "toronto" : "ottawa"; rebuildCity(); } if (k === "v") { camMode = (camMode + 1) % 2; } });
+addEventListener("keydown", e => {
+  const k = e.key.toLowerCase(); keys[k] = true;
+  if (k === "c") { city = city === "ottawa" ? "toronto" : "ottawa"; rebuildCity(); }
+  if (k === "v") { camMode = (camMode + 1) % 2; }
+  if (k === "r") { px = 0; py = 18; pz = 12; yaw = 0; pitch = 0; roll = 0; thr = 0.55; }
+  if (e.code === "Space") {
+    e.preventDefault();
+    const pool = hoops.filter(h => !h.hit).map(h => h.m).concat(placeGrp.children);
+    let best = null, bestD = Infinity;
+    for (const obj of pool) { const d = obj.position.distanceTo(player.position); if (d < bestD) { bestD = d; best = obj; } }
+    if (window.spawnHomingRocket) window.spawnHomingRocket(player.position.clone(), best, {});
+  }
+});
 
 addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
 
@@ -224,17 +236,19 @@ function loop() {
 
   requestAnimationFrame(loop);
 
-  if (keys.a) yaw += 0.025; if (keys.d) yaw -= 0.025;
-
-  if (keys.w) thr = Math.min(1.6, thr + 0.02); if (keys.s) thr = Math.max(0, thr - 0.02);
-
+  if (keys.w) pitch = Math.max(-1.1, pitch - 0.02);
+  if (keys.s) pitch = Math.min(1.1, pitch + 0.02);
+  if (keys.a) roll = Math.min(1.2, roll + 0.032);
+  if (keys.d) roll = Math.max(-1.2, roll - 0.032);
+  if (!keys.a && !keys.d) roll *= 0.92;
+  if (keys.q) yaw += 0.026; if (keys.e) yaw -= 0.026;
+  yaw += Math.sin(roll) * 0.022;
+  if (keys.shift) thr = Math.min(1.8, thr + 0.025);
+  if (keys.control) thr = Math.max(0.05, thr - 0.025);
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-
   const fx = -sy * cp, fy = sp, fz = -cy * cp;
-
   px += fx * thr; py = Math.max(3, py + fy * thr); pz += fz * thr;
-
-  player.position.set(px, py, pz); player.rotation.y = yaw; player.rotation.x = pitch;
+  player.position.set(px, py, pz); player.rotation.y = yaw; player.rotation.x = pitch; player.rotation.z = roll;
 
   if (camMode === 0) { cam.position.set(px + fx * 6, py + fy * 6 + 3, pz + fz * 6); cam.lookAt(px + fx * 200, py + fy * 200, pz + fz * 200); }
 
