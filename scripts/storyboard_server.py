@@ -572,9 +572,9 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                         _fw = max(1, _sw // 8)
                         _bx, _by = int(nd.get('x', 100)) + 310, int(nd.get('y', 100))
                         for _vi in range(8):
-                            _vrel = f'storyboard_exports/turntable8_{sid}_v{_vi}.png'
+                            _vrel = f'storyboard_exports/card_{sid}_v{_vi}.png'
                             _st_im.crop((_vi * _fw, 0, _sw if _vi == 7 else (_vi + 1) * _fw, _sh)).save(OUT / _vrel)
-                            _views.append({'id': f'{sid}_v{_vi}', 'x': _bx + (_vi % 4) * 290, 'y': _by + (_vi // 4) * 260, 't': f'{title_s or "Asset"} [{_vi * 45}deg]', 'img': _vrel, 'txt': f'8dir view {_vi * 45}deg -> {_grel}', 'st': ''})
+                            _views.append({'id': f'{sid}_v{_vi}', 'x': _bx + (_vi % 4) * 290, 'y': _by + (_vi // 4) * 360, 't': f'{title_s or "Asset"} [{_vi * 45}deg]', 'img': _vrel, 'txt': f'8dir view {_vi * 45}deg -> {_grel}', 'st': ''})
                     except (OSError, ValueError):
                         _views = []
                     return self._json(200, {'ok': True, 'next_node': _views[0] if _views else _nxt, 'next_nodes': _views or [_nxt]})

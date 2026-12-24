@@ -189,5 +189,38 @@ class StudioInvariantTests(unittest.TestCase):
             self.assertEqual(len(out), 2)
             self.assertTrue(all(x.get('status') == 'done' for x in out))
 
+    def test_sprite_8dir_fans_out_plain_view_cards(self):
+        import http.client, json, socketserver, threading, trimesh
+        from PIL import Image
+        rel = 'assets/models/test_8dir.glb'
+        (ss.OUT / 'assets' / 'models').mkdir(parents=True, exist_ok=True)
+        trimesh.creation.box(extents=(2.0, 0.5, 1.0)).export(ss.OUT / rel)
+        srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), ss.StoryboardHandler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            conn = http.client.HTTPConnection('127.0.0.1', srv.server_address[1], timeout=30)
+            body = {'tool': 'sprite-8dir', 'node': {'x': 40, 'y': 40, 't': 'Box', 'txt': rel}}
+            conn.request('POST', '/api/agent_step', json.dumps(body), {'X-Studio-Token': ss.STUDIO_TOKEN})
+            cards = json.loads(conn.getresponse().read())['next_nodes']
+            conn.close()
+        finally:
+            srv.shutdown(); srv.server_close()
+        self.assertEqual(len({c['id'] for c in cards}), 8)
+        for c in cards:
+            self.assertNotIn('turntable8_', c['img'])
+            with Image.open(ss.OUT / c['img']) as im: self.assertEqual(im.size, (160, 140))
+            self.assertIn(rel, c['txt'])
+        rows = sorted({c['y'] for c in cards})
+        self.assertGreaterEqual(rows[1] - rows[0], 340)
+
+    def test_cockpit_keybind_invariants(self):
+        src = (REPO / 'out' / 'simmra_fighter_cockpit.html').read_text('utf-8')
+        for k in 'ikhjyu': self.assertRegex(src, rf'keys\.{k}\b')
+        for k in '690tg': self.assertIn(f'k === "{k}"', src)
+        for k in '87': self.assertIn(f'keys["{k}"]', src)
+        for k in 'wasdqe': self.assertNotRegex(src, rf'keys\.{k}\b')
+        self.assertIn('e.metaKey || e.ctrlKey || e.altKey', src)
+        self.assertIn('keys[keyName(e)] = false', src)
+
 if __name__ == "__main__":
     unittest.main()

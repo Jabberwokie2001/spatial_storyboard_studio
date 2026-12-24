@@ -218,10 +218,12 @@ addEventListener("mousemove", e => {
 addEventListener("wheel", e => { thr = Math.max(-1, Math.min(1, +(thr + (e.deltaY < 0 ? 0.08 : -0.08)).toFixed(2))); });
 
 const keys = {};
+const keyName = e => /^(Digit|Numpad)[0-9]$/.test(e.code) ? e.code.slice(-1) : e.key.toLowerCase();
+addEventListener("blur", () => { for (const x in keys) keys[x] = false; });
 
 addEventListener("keydown", e => {
   if (e.metaKey || e.ctrlKey || e.altKey) { for (const x in keys) keys[x] = false; return; }
-  const k = e.key.toLowerCase(); keys[k] = true;
+  const k = keyName(e); keys[k] = true;
   if (k === "g") { city = city === "ottawa" ? "toronto" : "ottawa"; rebuildCity(); }
   if (k === "0") { camMode = (camMode + 1) % 2; }
   if (k === "6") { thr = 0; }
@@ -235,7 +237,7 @@ addEventListener("keydown", e => {
   }
 });
 
-addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
+addEventListener("keyup", e => { keys[keyName(e)] = false; });
 
 addEventListener("resize", () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth, innerHeight); });
 
