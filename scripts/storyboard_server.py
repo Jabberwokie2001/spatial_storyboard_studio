@@ -1,8 +1,17 @@
 import os as _os, pathlib as _pl
-STUDIO_ROOT = _pl.Path(_os.environ['STUDIO_ROOT']) if _os.environ.get('STUDIO_ROOT') else (_pl.Path(r'C:\Phext_payloads') if _pl.Path(r'C:\Phext_payloads\ledgers\storyboard_state.json').is_file() else _pl.Path(__file__).resolve().parent.parent)
+STUDIO_ROOT = _pl.Path(_os.environ['STUDIO_ROOT']) if _os.environ.get('STUDIO_ROOT') else _pl.Path(__file__).resolve().parent.parent
 import pathlib
 import base64, contextlib, http.server, json, os, socketserver, sys, time, urllib.parse, urllib.request
 msvcrt = __import__('msvcrt') if os.name == 'nt' else None
+fcntl = __import__('fcntl') if os.name != 'nt' else None
+PROJECT_SUBDIRS = ('inbox', 'refs', 'models', 'strips', 'audio', 'scratch')
+def ensure_project_tree(slug: str):
+    import re as _re_pt
+    safe = _re_pt.sub(r'[^A-Za-z0-9_-]+', '_', str(slug or 'sky_mmo')).strip('_') or 'sky_mmo'
+    base = OUT / 'projects' / safe
+    for sub in PROJECT_SUBDIRS:
+        (base / sub).mkdir(parents=True, exist_ok=True)
+    return base
 fcntl = None if os.name == 'nt' else __import__('fcntl')
 from pathlib import Path
 APP_ROOT = Path(__file__).resolve().parent.parent
