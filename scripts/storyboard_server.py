@@ -306,6 +306,26 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 return self._json(400, {'ok': False, 'error': 'invalid_group'})
             target.mkdir(parents=True, exist_ok=True)
             return self._json(200, {'ok': True, 'group': gname})
+        if self.path == '/api/project_move':
+            import re as _re_pm, shutil as _sh_pm
+            sub = str(body.get('subfolder', '') or '').strip().strip('/')
+            if not _re_pm.match(r'^[A-Za-z0-9_-]{1,40}(/[A-Za-z0-9_-]{1,40})?$', sub):
+                return self._json(400, {'ok': False, 'error': 'invalid_subfolder'})
+            base = ensure_project_tree(body.get('project', 'sky_mmo'))
+            dst_dir = (base / sub).resolve()
+            if not dst_dir.is_relative_to(base.resolve()):
+                return self._json(400, {'ok': False, 'error': 'invalid_subfolder'})
+            dst_dir.mkdir(parents=True, exist_ok=True)
+            rel = str(body.get('asset', '') or '').split('?', 1)[0].lstrip('/')
+            if not rel:
+                return self._json(200, {'ok': True, 'subfolder': sub, 'moved': ''})
+            src_f = (OUT / rel).resolve()
+            if not src_f.is_relative_to(OUT.resolve()) or not src_f.is_file():
+                return self._json(400, {'ok': False, 'error': 'invalid_asset'})
+            dst_f = dst_dir / src_f.name
+            _sh_pm.move(str(src_f), str(dst_f))
+            new_rel = dst_f.relative_to(OUT.resolve()).as_posix()
+            return self._json(200, {'ok': True, 'subfolder': sub, 'moved': new_rel})
         if self.path == '/api/state':
             def _mut(db):
                 db.setdefault('projects', {})[body.get('project', 'sky_mmo')] = body.get('state', {})
