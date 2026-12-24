@@ -329,6 +329,12 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 _stg = _req_tool if _req_tool in ('cleanup', 'attachments', 'zones', 'auto') else ('zones' if _req_tool == 'amber-zones' else ('cleanup' if any(w in blob for w in ('clean', 'island', 'float', 'weld', 'bridge', 'lint', 'solid')) else ('zones' if any(w in blob for w in ('crevice', 'paint', 'zone', 'color', 'contrast', 'ao', 'shade')) else ('attachments' if any(w in blob for w in ('top', 'detail', 'fin', 'attach', 'socket', 'greeble', 'marker')) else 'auto'))))
                 _raw_img = str(nd.get('img', '') or '')
                 _img_arg = '' if _raw_img.startswith('data:') else _raw_img
+                if _req_tool == 'best-ball':
+                    from best_ball_drafts import run_best_ball as _rbb
+                    _bb_glb = str(body.get('glb') or (_pm.group(1) if _pm else ''))
+                    _bb_img = str(body.get('img') or _img_arg or '')
+                    _bb_rep = _rbb(_bb_glb, img_rel=_bb_img, max_tris=int(body.get('max_tris', 10000) or 10000), amber=('amber' in blob), project=str(body.get('project', '')))
+                    return self._json(200, {'ok': True, 'tool': 'best-ball', 'best_ball': _bb_rep})
                 if _req_tool == 'trellis':
                     import subprocess as _sp_tr
                     from iterative_mesh_step import _render_iso_preview as _rip_tr
