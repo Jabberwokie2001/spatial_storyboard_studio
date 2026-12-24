@@ -307,7 +307,10 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 return self._json(400, {'ok': False, 'error': 'invalid_img'})
             thresh = max(0, min(250, int(body.get('threshold', 24) or 24)))
             contrast = max(0.5, min(3.0, float(body.get('contrast', 1.25) or 1.25)))
-            im = _PIL_ip.open(src_f).convert('RGBA')
+            _raw_im = _PIL_ip.open(src_f)
+            if _raw_im.width * _raw_im.height > 40_000_000:
+                return self._json(400, {'ok': False, 'error': 'image_too_large'})
+            im = _raw_im.convert('RGBA')
             im = _IE_ip.Contrast(im).enhance(contrast)
             arr = _np_ip.asarray(im, dtype=_np_ip.uint8).copy()
             rgb = arr[:, :, :3].astype(_np_ip.float32)
