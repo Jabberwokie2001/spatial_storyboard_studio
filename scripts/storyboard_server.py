@@ -2,6 +2,9 @@ import os as _os, pathlib as _pl
 STUDIO_ROOT = _pl.Path(_os.environ['STUDIO_ROOT']) if _os.environ.get('STUDIO_ROOT') else _pl.Path(__file__).resolve().parent.parent
 import pathlib
 import base64, contextlib, http.server, json, os, socketserver, sys, time, urllib.parse, urllib.request
+import secrets as _sec_tok
+STUDIO_TOKEN = _sec_tok.token_urlsafe(24)
+_TOK_TAG = f'<script>(function(){{const T={STUDIO_TOKEN!r},F=window.fetch;window.fetch=function(u,o){{o=Object.assign({{}},o||{{}});if(String(o.method||"GET").toUpperCase()==="POST"){{const h=new Headers(o.headers||{{}});h.set("X-Studio-Token",T);o.headers=h;}}return F.call(this,u,o);}};}})();</script>'
 msvcrt = __import__('msvcrt') if os.name == 'nt' else None
 fcntl = __import__('fcntl') if os.name != 'nt' else None
 PROJECT_SUBDIRS = ('inbox', 'refs', 'models', 'strips', 'audio', 'scratch')
@@ -166,7 +169,26 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header('Content-Length', str(len(raw)))
         self.end_headers()
         self.wfile.write(raw)
+    def _valid_host(self):
+        hp = self.server.server_address[1]
+        hv = (self.headers.get('Host') or '').strip().lower()
+        return (not hv) or hv in (f'127.0.0.1:{hp}', f'localhost:{hp}')
     def do_GET(self):
+        if not self._valid_host():
+            return self._json(403, {'ok': False, 'error': 'invalid_host'})
+        _gp = urllib.parse.urlparse(self.path).path
+        if _gp.endswith('.html') and '..' not in _gp:
+            _hf = (OUT / _gp.lstrip('/')).resolve()
+            if _hf.is_relative_to(OUT.resolve()) and _hf.is_file():
+                _hb = _hf.read_text(encoding='utf-8-sig', errors='replace')
+                _hb = _hb.replace('<head>', '<head>' + _TOK_TAG, 1) if '<head>' in _hb else (_TOK_TAG + _hb)
+                _raw = _hb.encode('utf-8')
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/html; charset=utf-8')
+                self.send_header('Content-Length', str(len(_raw)))
+                self.end_headers()
+                self.wfile.write(_raw)
+                return
         if self.path.split('?', 1)[0] == '/api/library':
             import re as _re_lib
             lib_root = OUT / 'library'
@@ -206,8 +228,12 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
     def do_POST(self):
         port = self.server.server_address[1]
         origin = self.headers.get('Origin')
+        if not self._valid_host():
+            return self._json(403, {'ok': False, 'error': 'invalid_host'})
         if origin and origin not in (f'http://127.0.0.1:{port}', f'http://localhost:{port}'):
             return self._json(403, {'ok': False, 'error': 'cross_origin_blocked'})
+        if not _sec_tok.compare_digest(self.headers.get('X-Studio-Token') or '', STUDIO_TOKEN):
+            return self._json(403, {'ok': False, 'error': 'invalid_studio_token'})
         try:
             return self._do_POST_inner()
         except Exception as _exc:
