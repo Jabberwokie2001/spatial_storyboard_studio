@@ -189,6 +189,9 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             edir = OUT / 'storyboard_exports'
             if edir.exists():
                 files += ['storyboard_exports/' + f.name for f in sorted(edir.glob('card_*.png'))] + ['storyboard_exports/' + f.name for f in sorted(list(edir.glob('*_sheet.png')) + list(edir.glob('turntable8_*.png')))]
+            vdir = OUT / 'vfx_out'
+            if vdir.exists():
+                files += ['vfx_out/' + f.name for f in sorted(vdir.glob('vfx_*_strip.png'))]
             return self._json(200, {'slices': files})
         return super().do_GET()
     def do_POST(self):
