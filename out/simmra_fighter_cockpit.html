@@ -141,6 +141,74 @@ if (glbParam && THREE.GLTFLoader) {
 }
 
 ren.domElement.addEventListener("click", () => { if (ren.domElement.requestPointerLock) ren.domElement.requestPointerLock(); });
+const _vfxLoader = new THREE.TextureLoader();
+const _vfxActive = [];
+const _rockets = [];
+function _makeStripSprite(meta, scaleVal) {
+  const frames = Math.max(1, Number((meta && meta.frames) || 8));
+  const fps = Math.max(1, Number((meta && meta.fps) || 12));
+  const loop = Boolean(meta && meta.loop);
+  const url = String((meta && meta.strip) || "vfx_out/vfx_thruster_plume_strip.png");
+  const tex = _vfxLoader.load(url);
+  tex.repeat.set(1 / frames, 1);
+  tex.offset.set(0, 0);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  sp.scale.setScalar(scaleVal || 3.2);
+  const rec = { sp, tex, frames, fps, loop, elapsed: 0, done: false };
+  _vfxActive.push(rec);
+  return rec;
+}
+window.spawnHomingRocket = function(origin, target, vfxMap, opts) {
+  const cfg = opts || {};
+  const map = vfxMap || {};
+  const grp = new THREE.Group();
+  grp.position.copy(origin);
+  const tail = _makeStripSprite(map.in_flight || { strip: "vfx_out/vfx_thruster_plume_strip.png", frames: 8, fps: 12, loop: true }, cfg.plumeScale || 2.8);
+  grp.add(tail.sp);
+  sc.add(grp);
+  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(player.quaternion).normalize();
+  const r = { grp, tail, target, dir, speed: Number(cfg.speed || 52), turnRate: Number(cfg.turnRate || 3.2), hitRadius: Number(cfg.hitRadius || 3.5), vfxMap: map };
+  _rockets.push(r);
+  return r;
+};
+let _vfxPrev = performance.now();
+(function _stepRockets(now) {
+  const dt = Math.min(0.05, Math.max(0.001, (now - _vfxPrev) * 0.001));
+  _vfxPrev = now;
+  for (let i = _rockets.length - 1; i >= 0; i--) {
+    const r = _rockets[i];
+    const tp = r.target && r.target.position ? r.target.position : r.target;
+    if (tp) {
+      const toT = new THREE.Vector3().subVectors(tp, r.grp.position);
+      if (toT.length() <= r.hitRadius) {
+        r.tail.done = true;
+        sc.remove(r.grp);
+        const hitMeta = r.vfxMap.on_frag || r.vfxMap.on_impact || { strip: "vfx_out/vfx_impact_burst_strip.png", frames: 8, fps: 14, loop: false };
+        const burst = _makeStripSprite(hitMeta, 6.0);
+        burst.sp.position.copy(r.grp.position);
+        sc.add(burst.sp);
+        _rockets.splice(i, 1);
+        continue;
+      }
+      r.dir.lerp(toT.normalize(), Math.min(1, r.turnRate * dt)).normalize();
+    }
+    r.grp.position.addScaledVector(r.dir, r.speed * dt);
+  }
+  for (let i = _vfxActive.length - 1; i >= 0; i--) {
+    const v = _vfxActive[i];
+    v.elapsed += dt;
+    const raw = Math.floor(v.elapsed * v.fps);
+    if (v.done || (!v.loop && raw >= v.frames)) {
+      if (v.sp.parent) v.sp.parent.remove(v.sp);
+      v.tex.dispose();
+      v.sp.material.dispose();
+      _vfxActive.splice(i, 1);
+      continue;
+    }
+    v.tex.offset.x = (raw % v.frames) / v.frames;
+  }
+  requestAnimationFrame(_stepRockets);
+})(performance.now());
 
 addEventListener("mousemove", e => { if (document.pointerLockElement === ren.domElement) { yaw -= e.movementX * 0.0024; pitch = Math.max(-1.1, Math.min(1.1, pitch - e.movementY * 0.0024)); } });
 
