@@ -109,44 +109,7 @@ def _write_glb_sidecar(glb_path: pathlib.Path, meta: dict) -> pathlib.Path:
     sp.write_text(json.dumps(rec, indent=2, sort_keys=True), encoding='utf-8')
     return sp
 
-def normalize_blender4_script(src: str) -> str:
-    for old, new in (
-        ("inputs['Transmission']", "inputs['Transmission Weight']"),
-        ('inputs["Transmission"]', 'inputs["Transmission Weight"]'),
-        ("inputs['Emission']", "inputs['Emission Color']"),
-        ('inputs["Emission"]', 'inputs["Emission Color"]'),
-        ("export_format='GLTF_EMBEDDED'", "export_format='GLB'"),
-        ('export_format="GLTF_EMBEDDED"', 'export_format="GLB"'),
-    ):
-        src = src.replace(old, new)
-    return src
-
-def _validate_freeform_ast(code: str) -> str:
-    import ast as _ast
-    try:
-        tree = _ast.parse(code)
-    except SyntaxError as exc:
-        return f'syntax_error:{exc.msg}'
-    allowed_mods = {'bpy', 'bmesh', 'math', 'mathutils', 'llm_vocab'}
-    banned_calls = {'open', 'eval', 'exec', 'compile', '__import__', 'input', 'getattr', 'setattr', 'delattr', 'globals', 'locals', 'vars', 'breakpoint'}
-    for node in _ast.walk(tree):
-        if isinstance(node, _ast.Import):
-            for alias in node.names:
-                if alias.name.split('.')[0] not in allowed_mods:
-                    return f'disallowed_import:{alias.name}'
-        elif isinstance(node, _ast.ImportFrom):
-            mod = (node.module or '').split('.')[0]
-            if node.level or mod not in allowed_mods:
-                return f'disallowed_import:{node.module}'
-        elif isinstance(node, _ast.Call) and isinstance(node.func, _ast.Name):
-            if node.func.id in banned_calls:
-                return f'disallowed_call:{node.func.id}'
-        elif isinstance(node, _ast.Attribute):
-            if node.attr.startswith('__') or node.attr in {'modules', 'system', 'popen', 'Popen', 'run', 'unlink', 'rmdir', 'rmtree', 'remove'}:
-                return f'disallowed_attr:{node.attr}'
-    if any(tok in code for tok in ('bpy.ops.wm.', 'bpy.ops.script.', 'bpy.ops.preferences.')):
-        return 'disallowed_bpy_operator'
-    return ''
+from freeform_ast_guard import normalize_blender4_script, _validate_freeform_ast
 
 def ask_ollama(model, prompt, images=None):
     url = 'http://127.0.0.1' + ':11434/api/generate'
@@ -155,8 +118,11 @@ def ask_ollama(model, prompt, images=None):
         payload.update(images=images, think=False, format='json')
     data = json.dumps(payload).encode('utf-8')
     req = urllib.request.Request(url, data=data, headers={'Content-Type': 'application/json'})
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        return json.loads(resp.read().decode('utf-8')).get('response', '').strip()
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            return json.loads(resp.read().decode('utf-8')).get('response', '').strip()
+    except (OSError, TimeoutError, ValueError) as exc:
+        return json.dumps({'title': 'Offline Step', 'text': f'Ollama offline ({type(exc).__name__}); local step output preserved.'})
 class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(OUT), **kwargs)
