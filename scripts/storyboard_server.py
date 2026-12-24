@@ -248,7 +248,23 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
         if self.path == '/api/image_prep':
             import numpy as _np_ip
             from PIL import Image as _PIL_ip, ImageEnhance as _IE_ip
-            rel = str(body.get('img', '') or '').split('?', 1)[0].lstrip('/')
+            _raw_img = str(body.get('img', '') or '').strip()
+            if _raw_img.startswith('data:image/'):
+                import base64 as _b64_ip, re as _re_ip
+                _dm = _re_ip.match(r'^data:image/(png|jpeg|jpg|webp);base64,(.+)$', _raw_img, _re_ip.S)
+                if not _dm:
+                    return self._json(400, {'ok': False, 'error': 'invalid_data_url'})
+                _ext = 'jpg' if _dm.group(1) == 'jpeg' else _dm.group(1)
+                _raw_b = _b64_ip.b64decode(_dm.group(2), validate=False)
+                if not _raw_b or len(_raw_b) > 8_000_000:
+                    return self._json(400, {'ok': False, 'error': 'data_url_size'})
+                _in_dir = OUT / 'storyboard_exports'
+                _in_dir.mkdir(parents=True, exist_ok=True)
+                _in_f = _in_dir / f'pasted_{int(time.time() * 1000) % 99999999}.{_ext}'
+                _in_f.write_bytes(_raw_b)
+                rel = f'storyboard_exports/{_in_f.name}'
+            else:
+                rel = _raw_img.split('?', 1)[0].lstrip('/')
             if not rel:
                 return self._json(400, {'ok': False, 'error': 'missing_img'})
             src_f = (OUT / rel).resolve()
