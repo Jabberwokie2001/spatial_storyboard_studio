@@ -388,9 +388,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     import subprocess as _sp_tr
                     from iterative_mesh_step import _render_iso_preview as _rip_tr
                     from seed_brief import load_colored as _lc_tr
-                    _clean_rel = _img_arg.split('?', 1)[0].lstrip('/')
-                    _src_img = (OUT / _clean_rel).resolve() if _clean_rel else None
-                    if not _src_img or not _src_img.is_file():
+                    _src_img = resolve_out_file(OUT, _img_arg) if _img_arg else None
+                    if not _src_img:
                         return self._json(422, {'ok': False, 'error': 'trellis_requires_image'})
                     import numpy as _np_tr
                     from PIL import Image as _PIL_tr
