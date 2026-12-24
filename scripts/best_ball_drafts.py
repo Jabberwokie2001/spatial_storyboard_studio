@@ -84,7 +84,7 @@ def run_best_ball(glb_rel: str, img_rel: str = '', max_tris: int = 10000, amber:
         try:
             res = ims.build_iterative_step(sid, img_rel=i_in, prev_glb_rel=g_in, max_tris=max_tris, passes=ps, remesh=False, stage=stg, amber=amber)
             ok, reason = _quality_gate(res['glb'], max_tris)
-            entry = {'lane': lane, 't': f'{stem} [{lane}]', 'glb': res['glb'], 'img': res['img'], 'tris': res['triangles'], 'gate': reason}
+            entry = {'lane': lane, 't': f'{stem} [{lane}]', 'glb': res['glb'], 'img': res['img'], 'tris': res['triangles'], 'gate': reason, 'advisory_gate': {'passed': bool(ok), 'reason': reason, 'tris': res['triangles']}}
         except Exception as exc:
             circle3.append({'lane': lane, 't': f'{stem} [{lane}]', 'glb': '', 'img': '', 'tris': 0, 'gate': f'lane_error:{type(exc).__name__}:{str(exc)[:60]}'})
             continue
@@ -119,7 +119,7 @@ def run_best_ball(glb_rel: str, img_rel: str = '', max_tris: int = 10000, amber:
         vh_mesh.export(OUT / vh_glb_rel)
         ims._render_iso_preview(vh_mesh, OUT / vh_img_rel, amber=amber)
         vh_ok, vh_reason = _quality_gate(vh_glb_rel, max_tris, iou=vh_iou)
-        vh_entry = {'lane': 'visual_hull', 't': f'{stem} [visual_hull]', 'glb': vh_glb_rel, 'img': vh_img_rel, 'tris': int(len(vh_mesh.faces)), 'iou': vh_iou, 'gate': vh_reason}
+        vh_entry = {'lane': 'visual_hull', 't': f'{stem} [visual_hull]', 'glb': vh_glb_rel, 'img': vh_img_rel, 'tris': int(len(vh_mesh.faces)), 'iou': vh_iou, 'gate': vh_reason, 'advisory_gate': {'passed': bool(vh_ok), 'reason': vh_reason, 'tris': int(len(vh_mesh.faces)), 'iou': vh_iou}}
         if vh_ok:
             if pdir:
                 p_models = pdir / 'models'

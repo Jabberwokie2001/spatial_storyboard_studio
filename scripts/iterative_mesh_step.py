@@ -299,7 +299,7 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
         '            bpy.ops.object.modifier_apply(modifier=dec.name)\n'
             f'bpy.ops.export_scene.gltf(filepath={repr(str(glb_p))}, export_format="GLB")\n'
         )
-        rc = subprocess.run([blender, '--background', '--python-expr', b_py], capture_output=True, timeout=45).returncode
+        rc = subprocess.run([blender, '--background', '--python-exit-code', '1', '--python-expr', b_py], capture_output=True, timeout=45).returncode
         if rc == 0 and glb_p.is_file():
             used_blender = True
             reloaded = trimesh.load(glb_p, force='mesh')
@@ -346,11 +346,13 @@ def bake_8dir_strip(glb_rel: str, out_name: str = '', amber: bool = False) -> st
         nz2 = fn0[:, 1] * sx + nz1 * cx
         px = slot * cw + cw * 0.5 + x1 * 56.0
         py = ch * 0.52 - y2 * 56.0
+        cols = mesh.visual.face_colors if getattr(mesh.visual, 'kind', None) == 'face' and len(mesh.visual.face_colors) == len(faces) else None
         order = np.argsort(z2[faces].mean(axis=1))
-        for fi in order[-1600:]:
+        for fi in order[nz2[order] > 0]:
             f = faces[fi]
             nd = float(np.clip((nx1[fi] * light[0] + ny2[fi] * light[1] + nz2[fi] * light[2]) * 0.5 + 0.5, 0.16, 1.0))
-            col = (int(245 * nd), int(175 * nd), int(65 * nd), 255) if amber else (int(110 * nd), int(185 * nd), int(235 * nd), 255)
+            base = cols[fi][:3] if cols is not None else ((245, 175, 65) if amber else (110, 185, 235))
+            col = (int(base[0] * nd), int(base[1] * nd), int(base[2] * nd), 255)
             dr.polygon([(px[f[0]], py[f[0]]), (px[f[1]], py[f[1]]), (px[f[2]], py[f[2]])], fill=col)
     stem = out_name or f'turntable8_{glb_p.stem}.png'
     dst = EXPORTS / stem

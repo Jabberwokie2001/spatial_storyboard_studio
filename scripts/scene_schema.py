@@ -74,7 +74,7 @@ def to_placements(doc):
             'id': e['id'], 'name': e['name'], 'sector': e['sector'] or norm['sector'],
             'kind': e['kind'], 'color': e['color'],
             'x': e['pos'][0], 'y': e['pos'][1], 'z': e['pos'][2],
-            'yaw': e['yaw'], 'scale': e['scale'], 'model': e['reps']['glb'], 'rules': e['rules'],
+            'yaw': e['yaw'], 'scale': e['scale'], 'model': e['reps']['glb'], 'sprite8': e['reps'].get('sprite8', ''), 'audio': e.get('audio'), 'rules': e['rules'],
         })
     return out
 

@@ -165,7 +165,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             groups = {}
             for d in sorted(lib_root.iterdir()):
                 if d.is_dir() and not d.is_symlink() and _re_lib.match(r'^[A-Za-z0-9_-]{1,40}$', d.name):
-                    files = [f'library/{d.name}/{f.name}' for f in sorted(d.iterdir()) if f.is_file() and f.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp', '.glb')]
+                    files = [f'library/{d.name}/{f.name}' for f in sorted(d.iterdir()) if f.is_file() and f.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp', '.glb', '.wav', '.ogg', '.mp3')]
                     groups[d.name] = files
             return self._json(200, {'ok': True, 'root': 'library', 'groups': groups})
         u = urllib.parse.urlparse(self.path)
@@ -212,6 +212,14 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             _qp = STUDIO_ROOT / 'ledgers' / 'studio_job_queue.json'
             _jb = _jq.enqueue_job(body.get('node_id', ''), tool=body.get('tool', 'auto'), notes=body.get('notes', ''), path=_qp)
             return self._json(200, {'ok': True, 'job': _jb})
+        if self.path == '/api/queue/run':
+            import sys as _sys_q
+            _sys_q.path.insert(0, str(APP_ROOT / 'scripts'))
+            import studio_job_queue as _jq
+            _qp = STUDIO_ROOT / 'ledgers' / 'studio_job_queue.json'
+            _lim = max(1, min(16, int(body.get('max_jobs', 16))))
+            _done = _jq.drain_queue(lambda jb: {'dispatched': True, 'tool': jb.get('tool', 'auto'), 'node_id': jb.get('node_id', '')}, path=_qp, max_jobs=_lim)
+            return self._json(200, {'ok': True, 'ran': len(_done), 'items': _done})
         if self.path == '/api/placements':
             raw = body.get('items') if isinstance(body, dict) else []
             items = []
@@ -223,9 +231,11 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     'x': float(it.get('x', (idx - 1) * 140)),
                     'y': float(it.get('y', 260)),
                     'z': float(it.get('z', -3300 - idx * 120)),
+                    'yaw': float(it.get('yaw', 0.0)),
                     'scale': float(it.get('scale', 1.6)),
+                    'audio': it.get('audio'),
                     'color': str(it.get('color', '#facc15')),
-                    **{k: str(it.get(k) or '')[:200] for k in ('sector', 'name', 'kind', 'model')},
+                    **{k: str(it.get(k) or '')[:200] for k in ('sector', 'name', 'kind', 'model', 'sprite8')},
                     'rules': [str(r)[:400] for r in (it.get('rules') or [])][:12],
                 })
             out_p = STUDIO_ROOT / 'ledgers' / 'sky_mmo_scene_placements.json'
@@ -343,7 +353,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _glb_abs.parent.mkdir(parents=True, exist_ok=True)
                     _tseed = int(body.get('seed', 1) or 1)
                     _tr_env = dict(os.environ, HF_HUB_OFFLINE='1')
-                    _tr_res = _sp_tr.run([r'C:\tools\trellis_venv\Scripts\python.exe', r'C:\tools\trellis_to_glb.py', str(_src_img), str(_glb_abs), str(_tseed), str(_mt)], capture_output=True, text=True, timeout=300, env=_tr_env)
+                    _tr_res = _sp_tr.run([os.environ.get('TRELLIS_PYTHON', r'C:\tools\trellis_venv\Scripts\python.exe'), os.environ.get('TRELLIS_SCRIPT', r'C:\tools\trellis_to_glb.py'), str(_src_img), str(_glb_abs), str(_tseed), str(_mt)], capture_output=True, text=True, timeout=300, env=_tr_env)
                     if _tr_res.returncode != 0 or not _glb_abs.is_file() or _glb_abs.stat().st_size == 0:
                         return self._json(500, {'ok': False, 'error': 'trellis_failed', 'detail': (_tr_res.stderr or _tr_res.stdout)[-240:]})
                     _tmesh = _lc_tr(_glb_abs)

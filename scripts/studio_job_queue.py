@@ -7,7 +7,7 @@ def load_queue(path=DEFAULT_QUEUE):
     p = pathlib.Path(path)
     if not p.is_file():
         return list()
-    data = json.loads(p.read_text(encoding='utf-8'))
+    data = json.loads(p.read_text(encoding='utf-8-sig'))
     return data if isinstance(data, list) else list()
 
 def save_queue(items, path=DEFAULT_QUEUE):
@@ -34,9 +34,9 @@ def enqueue_job(node_id, tool='auto', notes='', path=DEFAULT_QUEUE):
         save_queue(items, path)
         return job
 
-def drain_queue(runner, path=DEFAULT_QUEUE):
+def drain_queue(runner, path=DEFAULT_QUEUE, max_jobs: int = 16):
     done = list()
-    while True:
+    while len(done) < max(1, int(max_jobs)):
         with _LOCK:
             items = load_queue(path)
             pending = sorted((it for it in items if it.get('status') == 'pending'), key=lambda x: int(x.get('order', 0)))
