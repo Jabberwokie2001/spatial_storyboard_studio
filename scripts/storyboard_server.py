@@ -110,6 +110,7 @@ def _write_glb_sidecar(glb_path: pathlib.Path, meta: dict) -> pathlib.Path:
     return sp
 
 from freeform_ast_guard import normalize_blender4_script, _validate_freeform_ast
+from workspace_paths import resolve_out_file
 
 def ask_ollama(model, prompt, images=None):
     url = 'http://127.0.0.1' + ':11434/api/generate'
@@ -190,6 +191,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             if vdir.exists():
                 files += ['vfx_out/' + f.name for f in sorted(vdir.glob('vfx_*_strip.png'))]
             return self._json(200, {'slices': files})
+        if u.path != '/' and resolve_out_file(OUT, u.path) is None:
+            return self._json(404, {'ok': False, 'error': 'not_found'})
         return super().do_GET()
     def do_POST(self):
         port = self.server.server_address[1]
@@ -204,10 +207,16 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             return self._do_POST_inner()
         except Exception as _exc:
             import traceback as _tb
-            return self._json(500, {'ok': False, 'error': f'{type(_exc).__name__}: {_exc}', 'trace': _tb.format_exc()[-240:]})
+            sys.stderr.write(_tb.format_exc() + '\n')
+            return self._json(500, {'ok': False, 'error': 'internal_error'})
 
     def _do_POST_inner(self):
-        n = int(self.headers.get('Content-Length', '0'))
+        try:
+            n = int(self.headers.get('Content-Length', '0'))
+        except ValueError:
+            return self._json(400, {'ok': False, 'error': 'invalid_content_length'})
+        if n < 0 or n > 24 * 1024 * 1024:
+            return self._json(413, {'ok': False, 'error': 'payload_too_large'})
         body = json.loads(self.rfile.read(n).decode('utf-8')) if n else {}
         if self.path == '/api/queue':
             import sys as _sys_q
