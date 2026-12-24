@@ -359,6 +359,11 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _tr_res = _sp_tr.run([os.environ.get('TRELLIS_PYTHON', r'C:\tools\trellis_venv\Scripts\python.exe'), os.environ.get('TRELLIS_SCRIPT', r'C:\tools\trellis_to_glb.py'), str(_src_img), str(_glb_abs), str(_tseed), str(_mt)], capture_output=True, text=True, timeout=300, env=_tr_env)
                     if _tr_res.returncode != 0 or not _glb_abs.is_file() or _glb_abs.stat().st_size == 0:
                         return self._json(500, {'ok': False, 'error': 'trellis_failed', 'detail': (_tr_res.stderr or _tr_res.stdout)[-240:]})
+                    import iterative_mesh_step as _ims_tr, trimesh as _tm_tr
+                    _np_tr = _ims_tr._parse_note_palette(notes_s)
+                    if _np_tr is not None:
+                        _m_tr = _tm_tr.load(_glb_abs, force='mesh')
+                        _ims_tr._apply_surface_zones(_m_tr, amber=('amber' in blob), seed_palette=_np_tr).export(_glb_abs)
                     _tmesh = _lc_tr(_glb_abs)
                     _write_glb_sidecar(_glb_abs, {'tool': 'trellis', 'seed': _tseed, 'source_img': _img_arg, 'max_tris': _mt, 'triangles': int(len(_tmesh.faces))})
                     _iso_rel = f'storyboard_exports/{sid}_trellis_iso.png'
