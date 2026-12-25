@@ -196,6 +196,21 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             return self._json(200, {'items': _jq.load_queue(_qp)})
         if u.path == '/api/tools':
             return self._json(200, {'tools': TOOL_REGISTRY})
+        if u.path == '/api/cards/manifest':
+            croot = (OUT / 'cards').resolve()
+            rows = []
+            if croot.is_dir():
+                for d in sorted(croot.iterdir()):
+                    if d.is_symlink() or not d.is_dir() or not d.resolve().is_relative_to(croot):
+                        continue
+                    files = [f for f in d.iterdir() if not f.is_symlink() and f.is_file()]
+                    mp = d / 'manifest.json'
+                    try:
+                        entries = json.loads(mp.read_text(encoding='utf-8')) if mp.is_file() and not mp.is_symlink() else []
+                    except ValueError:
+                        entries = []
+                    rows.append({'stem': d.name, 'files': len(files), 'bytes': sum(f.stat().st_size for f in files), 'entries': entries})
+            return self._json(200, {'ok': True, 'cards': rows, 'total_bytes': sum(r['bytes'] for r in rows)})
         if u.path == '/api/slices':
             sdir = OUT / 'assets' / 'slices'
             files = ['assets/slices/' + f.name for f in sorted(sdir.glob('*.webp'))] if sdir.exists() else []
@@ -689,6 +704,21 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             _sys.path.insert(0, str(APP_ROOT / 'scripts'))
             from best_ball_drafts import keep_winner
             return self._json(200, keep_winner(str(body.get('stem', '')), str(body.get('lane', '')), project=str(body.get('project', ''))))
+        if self.path == '/api/cards/manifest':
+            import shutil as _sh_cm
+            if str(self.headers.get('X-Studio-Confirm', '')) != 'delete':
+                return self._json(403, {'ok': False, 'error': 'confirm_delete_required'})
+            stem = str(body.get('stem', '') or '').strip()
+            if not _re_card.match(r'^[A-Za-z0-9_-]{1,48}$', stem):
+                return self._json(400, {'ok': False, 'error': 'invalid_stem'})
+            croot = (OUT / 'cards').resolve()
+            target = OUT / 'cards' / stem
+            if target.is_symlink() or not target.exists():
+                return self._json(404, {'ok': False, 'error': 'card_dir_not_found'})
+            if not target.is_dir() or not target.resolve().is_relative_to(croot):
+                return self._json(403, {'ok': False, 'error': 'outside_cards_root'})
+            _sh_cm.rmtree(target)
+            return self._json(200, {'ok': True, 'deleted': stem})
         if self.path == '/api/draft_delete':
             import sys as _sys
             _sys.path.insert(0, str(APP_ROOT / 'scripts'))
