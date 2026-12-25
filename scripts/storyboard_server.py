@@ -302,8 +302,13 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             else:
                 out_im = _PIL_ip.fromarray(arr, mode='RGBA')
             if len(xs) > 0 and len(ys) > 0:
-                pad = 4
-                out_im = out_im.crop((max(0, int(xs.min()) - pad), max(0, int(ys.min()) - pad), min(out_im.width, int(xs.max()) + pad + 1), min(out_im.height, int(ys.max()) + pad + 1)))
+                bw, bh = int(xs.max() - xs.min()) + 1, int(ys.max() - ys.min()) + 1
+                pad = max(12, int(max(bw, bh) * 0.12))
+                crop_im = out_im.crop((int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1))
+                bg_fill = (255, 255, 255) if out_im.mode == 'RGB' else (0, 0, 0, 0)
+                padded = _PIL_ip.new(out_im.mode, (bw + 2 * pad, bh + 2 * pad), bg_fill)
+                padded.paste(crop_im, (pad, pad))
+                out_im = padded
             pdir = OUT / 'circle3_scratch'
             pdir.mkdir(parents=True, exist_ok=True)
             oname = f'prep_{int(time.time()) % 999999}.png'
