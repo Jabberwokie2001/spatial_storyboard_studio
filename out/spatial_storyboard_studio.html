@@ -333,7 +333,7 @@ const low=t.toLowerCase();
 for(const k of Object.keys(pal)){if(new RegExp('\\b'+k+'\\b').test(low))return pal[k];
 }return '#facc15';
 } function promoteToDiorama(){const app=state.nodes.filter(n=>n.st==='app').map(n=>{const rs=linkedText(n);
-const _bg=(String(n.txt).match(/(?:assets\/models|flyer_out|npc_out|library)\/[\w.\/-]+\.glb/)||[''])[0];
+const _bg=((String(n.txt)+' '+rs.join(' ')).match(/(?:assets\/models|cards|flyer_out|npc_out|library)\/[\w.\/-]+\.glb/)||[''])[0];
 const _pk=(n.palette&&n.palette.startsWith('builtin:')&&n.palette!=='builtin:base')?n.palette.slice(8):'';
 const _vg=(_bg&&_pk)?_bg.replace(/\.glb$/i,'_'+_pk+'.glb'):_bg;
 return {...n,kind:kindOf(n),glb:_vg,color:n.color||_resolveColor(String(n.t||'')+' '+String(n.txt||'')+' '+rs.join(' ')),rules:rs};
