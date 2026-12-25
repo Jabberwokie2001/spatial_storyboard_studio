@@ -111,6 +111,21 @@ def _write_glb_sidecar(glb_path: pathlib.Path, meta: dict) -> pathlib.Path:
 
 from freeform_ast_guard import normalize_blender4_script, _validate_freeform_ast
 from workspace_paths import resolve_out_file
+import re as _re_card
+def _card_stem(raw):
+    s = _re_card.sub(r'[^A-Za-z0-9_-]+', '_', str(raw or 'asset')).strip('_')
+    return (s[:48] or 'asset')
+def _record_card_artifact(stem, rel, tool):
+    cdir = OUT / 'cards' / stem
+    cdir.mkdir(parents=True, exist_ok=True)
+    mp = cdir / 'manifest.json'
+    try:
+        items = json.loads(mp.read_text(encoding='utf-8')) if mp.exists() else []
+    except ValueError:
+        items = []
+    fp = OUT / rel
+    items.append({'file': rel, 'bytes': fp.stat().st_size if fp.exists() else 0, 'tool': tool, 'ts': int(time.time())})
+    mp.write_text(json.dumps(items, indent=2) + '\n', encoding='utf-8')
 
 def ask_ollama(model, prompt, images=None):
     url = 'http://127.0.0.1' + ':11434/api/generate'
@@ -309,11 +324,14 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 padded = _PIL_ip.new(out_im.mode, (bw + 2 * pad, bh + 2 * pad), bg_fill)
                 padded.paste(crop_im, (pad, pad))
                 out_im = padded
-            pdir = OUT / 'circle3_scratch'
+            _ps = _card_stem(pathlib.Path(rel).stem)
+            pdir = OUT / 'cards' / _ps
             pdir.mkdir(parents=True, exist_ok=True)
             oname = f'prep_{int(time.time()) % 999999}.png'
             out_im.save(pdir / oname)
-            return self._json(200, {'ok': True, 'img': f'circle3_scratch/{oname}', 'size': list(out_im.size)})
+            _prel = f'cards/{_ps}/{oname}'
+            _record_card_artifact(_ps, _prel, 'prep')
+            return self._json(200, {'ok': True, 'img': _prel, 'size': list(out_im.size)})
         if self.path == '/api/library_group':
             import re as _re_lib
             gname = str(body.get('group', '') or '').strip()
@@ -525,6 +543,20 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _render_iso_preview(_mesh, OUT / _img_rel, amber=('amber' in blob))
                     _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Freeform') + ' [freeform]', 'img': _img_rel, 'txt': f'[GLB {len(_mesh.faces)} tris blender=True -> {_glb_rel}]\n{_brief_note}', 'st': ''}
                     return self._json(200, {'ok': True, 'next_node': _nxt})
+                if _req_tool == 'uv-project':
+                    from uv_project_texture import project_image_to_glb as _proj_uv
+                    _g_in = resolve_out_file(OUT, _pm.group(1)) if _pm else None
+                    _i_in = resolve_out_file(OUT, _img_arg) if _img_arg else None
+                    if not _g_in or not _i_in:
+                        return self._json(422, {'ok': False, 'error': 'uv_project_requires_glb_and_image'})
+                    _plane = 'side' if 'plane=side' in blob else ('front' if 'plane=front' in blob else 'top')
+                    _cs = _card_stem(title_s or _g_in.stem)
+                    _out_rel = f'cards/{_cs}/{sid}_uv_{_plane}.glb'
+                    _proj_uv(_g_in, _i_in, OUT / _out_rel, plane=_plane)
+                    _record_card_artifact(_cs, _out_rel, 'uv-project')
+                    _warn = ' [note: add color ignored by uv-project]' if 'add color' in blob else ''
+                    _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Asset') + f' [uv:{_plane}]', 'img': _img_arg, 'txt': f'UV {_plane} -> {_out_rel}{_warn}', 'st': ''}
+                    return self._json(200, {'ok': True, 'next_node': _nxt})
                 if _req_tool == 'sprite-8dir':
                     from iterative_mesh_step import bake_8dir_strip as _b8, build_iterative_step as _bis8
                     _grel = _pm.group(1) if _pm else ''
@@ -550,9 +582,12 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                         _sw, _sh = _st_im.size
                         _fw = max(1, _sw // 8)
                         _bx, _by = int(nd.get('x', 100)) + 310, int(nd.get('y', 100))
+                        _cs8 = _card_stem(title_s or pathlib.Path(_grel).stem)
+                        (OUT / 'cards' / _cs8).mkdir(parents=True, exist_ok=True)
                         for _vi in range(8):
-                            _vrel = f'storyboard_exports/card_{sid}_v{_vi}.png'
+                            _vrel = f'cards/{_cs8}/card_{sid}_v{_vi}.png'
                             _st_im.crop((_vi * _fw, 0, _sw if _vi == 7 else (_vi + 1) * _fw, _sh)).save(OUT / _vrel)
+                            _record_card_artifact(_cs8, _vrel, 'sprite-8dir')
                             _views.append({'id': f'{sid}_v{_vi}', 'x': _bx + (_vi % 4) * 290, 'y': _by + (_vi // 4) * 360, 't': f'{title_s or "Asset"} [{_vi * 45}deg]', 'img': _vrel, 'txt': f'8dir view {_vi * 45}deg -> {_grel}', 'st': ''})
                     except (OSError, ValueError):
                         _views = []
