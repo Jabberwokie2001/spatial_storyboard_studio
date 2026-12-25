@@ -222,5 +222,35 @@ class StudioInvariantTests(unittest.TestCase):
         self.assertIn('e.metaKey || e.ctrlKey || e.altKey', src)
         self.assertIn('keys[keyName(e)] = false', src)
 
+    def test_cards_manifest_and_prune_guard(self):
+        import http.client, json, socketserver, threading
+        stem = 'test_manifest_prune'
+        cdir = ss.OUT / 'cards' / stem
+        cdir.mkdir(parents=True, exist_ok=True)
+        (cdir / 'sample.png').write_bytes(b'12345')
+        srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), ss.StoryboardHandler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            port = srv.server_address[1]
+            conn = http.client.HTTPConnection('127.0.0.1', port, timeout=15)
+            conn.request('GET', '/api/cards/manifest')
+            data = json.loads(conn.getresponse().read())
+            self.assertTrue(any(r['stem'] == stem and r['bytes'] == 5 for r in data['cards']))
+            hdr = {'X-Studio-Token': ss.STUDIO_TOKEN, 'Content-Type': 'application/json'}
+            conn.request('POST', '/api/cards/manifest', json.dumps({'stem': stem}), hdr)
+            self.assertEqual(conn.getresponse().status, 403)
+            conn.getresponse().read() if False else None
+            hdr_del = dict(hdr); hdr_del['X-Studio-Confirm'] = 'delete'
+            conn2 = http.client.HTTPConnection('127.0.0.1', port, timeout=15)
+            conn2.request('POST', '/api/cards/manifest', json.dumps({'stem': '../escape'}), hdr_del)
+            self.assertEqual(conn2.getresponse().status, 400)
+            conn3 = http.client.HTTPConnection('127.0.0.1', port, timeout=15)
+            conn3.request('POST', '/api/cards/manifest', json.dumps({'stem': stem}), hdr_del)
+            self.assertEqual(conn3.getresponse().status, 200)
+            conn.close(); conn2.close(); conn3.close()
+        finally:
+            srv.shutdown(); srv.server_close()
+        self.assertFalse(cdir.exists())
+
 if __name__ == "__main__":
     unittest.main()
