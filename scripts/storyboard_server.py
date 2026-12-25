@@ -331,9 +331,17 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 out_im = _PIL_ip.fromarray(comp, mode='RGB')
             else:
                 out_im = _PIL_ip.fromarray(arr, mode='RGBA')
-            if len(xs) > 0 and len(ys) > 0:
+            if bool(body.get('crop', False)) and len(xs) > 0 and len(ys) > 0:
                 pad = 4
                 out_im = out_im.crop((max(0, int(xs.min()) - pad), max(0, int(ys.min()) - pad), min(out_im.width, int(xs.max()) + pad + 1), min(out_im.height, int(ys.max()) + pad + 1)))
+            elif len(xs) > 0 and len(ys) > 0:
+                min_b = max(8, int(min(out_im.width, out_im.height) * 0.08))
+                need = max(0, min_b - int(xs.min()), min_b - int(ys.min()), min_b - (out_im.width - 1 - int(xs.max())), min_b - (out_im.height - 1 - int(ys.max())))
+                if need > 0:
+                    bg_fill = (255, 255, 255) if out_im.mode == 'RGB' else (0, 0, 0, 0)
+                    framed = _PIL_ip.new(out_im.mode, (out_im.width + 2 * need, out_im.height + 2 * need), bg_fill)
+                    framed.paste(out_im, (need, need))
+                    out_im = framed
             _ps = _card_stem(pathlib.Path(rel).stem)
             pdir = OUT / 'cards' / _ps
             pdir.mkdir(parents=True, exist_ok=True)
@@ -567,15 +575,6 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _proj_uv(_g_in, _i_in, OUT / _out_rel, plane=_plane)
                     _record_card_artifact(_cs, _out_rel, 'uv-project')
                     _prev_rel = _img_arg
-                    try:
-                        import trimesh as _tm_uv
-                        from iterative_mesh_step import _render_iso_preview as _rip_uv
-                        _cand_prev = f'cards/{_cs}/{sid}_uv_{_plane}_iso.png'
-                        _rip_uv(_tm_uv.load(str(OUT / _out_rel), force='mesh'), OUT / _cand_prev)
-                        _record_card_artifact(_cs, _cand_prev, 'uv-project')
-                        _prev_rel = _cand_prev
-                    except (OSError, ValueError):
-                        pass
                     _warn = ' [note: add color ignored by uv-project]' if 'add color' in blob else ''
                     _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Asset') + f' [uv:{_plane}]', 'img': _prev_rel, 'txt': f'UV {_plane} -> {_out_rel}{_warn}', 'st': ''}
                     return self._json(200, {'ok': True, 'next_node': _nxt})
