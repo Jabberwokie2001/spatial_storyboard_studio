@@ -74,7 +74,7 @@ fetch("/api/placements").then(r => r.ok ? r.json() : []).then(d => {
 
     const pyp = Math.max(4, Number(it.y ?? 56) * 0.08);
 
-    const pzp = it.z !== undefined ? Number(it.z) * 0.05 : (-30 - idx * 24);
+    const pzp = it.z !== undefined ? Number(it.z) * 0.25 : (-30 - idx * 24);
 
     const scVal = Math.max(0.25, Number(it.scale || 1));
 
@@ -118,7 +118,7 @@ fetch("/api/placements").then(r => r.ok ? r.json() : []).then(d => {
 
         placeGrp.remove(marker);
 
-        g.scene.position.set(pxp, pyp, pzp);
+        g.scene.position.set(pxp, pyp, pzp); g.scene.rotation.y = Number(it.yaw || 0);
 
         g.scene.scale.setScalar(scVal);
 
