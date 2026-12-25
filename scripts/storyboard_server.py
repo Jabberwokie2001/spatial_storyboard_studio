@@ -555,7 +555,9 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     return self._json(200, {'ok': True, 'next_node': _nxt})
                 if _req_tool == 'uv-project':
                     from uv_project_texture import project_image_to_glb as _proj_uv
-                    _g_in = resolve_out_file(OUT, _pm.group(1)) if _pm else None
+                    _gm_any = _re_card.search(r'([A-Za-z0-9_./-]+\.glb)', notes_s + ' ' + str(body.get('linked', '')))
+                    _g_rel_cand = _pm.group(1) if _pm else (_gm_any.group(1) if _gm_any else '')
+                    _g_in = resolve_out_file(OUT, _g_rel_cand) if _g_rel_cand else None
                     _i_in = resolve_out_file(OUT, _img_arg) if _img_arg else None
                     if not _g_in or not _i_in:
                         return self._json(422, {'ok': False, 'error': 'uv_project_requires_glb_and_image'})
@@ -564,8 +566,18 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _out_rel = f'cards/{_cs}/{sid}_uv_{_plane}.glb'
                     _proj_uv(_g_in, _i_in, OUT / _out_rel, plane=_plane)
                     _record_card_artifact(_cs, _out_rel, 'uv-project')
+                    _prev_rel = _img_arg
+                    try:
+                        import trimesh as _tm_uv
+                        from iterative_mesh_step import _render_iso_preview as _rip_uv
+                        _cand_prev = f'cards/{_cs}/{sid}_uv_{_plane}_iso.png'
+                        _rip_uv(_tm_uv.load(str(OUT / _out_rel), force='mesh'), OUT / _cand_prev)
+                        _record_card_artifact(_cs, _cand_prev, 'uv-project')
+                        _prev_rel = _cand_prev
+                    except (OSError, ValueError):
+                        pass
                     _warn = ' [note: add color ignored by uv-project]' if 'add color' in blob else ''
-                    _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Asset') + f' [uv:{_plane}]', 'img': _img_arg, 'txt': f'UV {_plane} -> {_out_rel}{_warn}', 'st': ''}
+                    _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Asset') + f' [uv:{_plane}]', 'img': _prev_rel, 'txt': f'UV {_plane} -> {_out_rel}{_warn}', 'st': ''}
                     return self._json(200, {'ok': True, 'next_node': _nxt})
                 if _req_tool == 'sprite-8dir':
                     from iterative_mesh_step import bake_8dir_strip as _b8, build_iterative_step as _bis8

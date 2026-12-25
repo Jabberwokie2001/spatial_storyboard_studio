@@ -418,7 +418,7 @@ const _rawImg=String(n.img||'').trim();
 
 
 
-const _safeImg=/^(data:image\/(png|webp|jpeg|gif);base64,[A-Za-z0-9+/=]+|(assets|storyboard_exports|circle3_scratch|projects|flyer_out|npc_out|library)\/[A-Za-z0-9_./?=&-]+)$/i.test(_rawImg)?_rawImg:'';
+const _safeImg=/^(data:image\/(png|webp|jpeg|gif);base64,[A-Za-z0-9+/=]+|(assets|cards|storyboard_exports|circle3_scratch|projects|flyer_out|npc_out|library)\/[A-Za-z0-9_./?=&-]+)$/i.test(_rawImg)?_rawImg:'';
 
 
 
@@ -956,7 +956,7 @@ if(sb)sb.textContent='Prep needs an image on card';
 return;
 }const r=await fetch('/api/image_prep',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({img:nd.img,threshold:Number(document.getElementById('prepThr')?.value||24),contrast:Number(document.getElementById('prepCon')?.value||1.3)})});
 const j=await r.json();
-if(r.ok&&j.img){const nid='prep_'+Date.now();
+if(!r.ok||!j.img){const msg='[Prep err: '+(j.error||('HTTP '+r.status))+']';const sb=document.getElementById('syncBadge');if(sb)sb.textContent=msg;nd.txt=(nd.txt||'')+'\n'+msg;save();render();return;}if(r.ok&&j.img){const nid='prep_'+Date.now();
 state.nodes.push({id:nid,x:nd.x+300,y:nd.y,t:(nd.t||'Seed')+' [prep]',img:j.img,txt:'Tight crop + contrast ('+j.size.join('x')+')',st:''});
 state.edges.push([nd.id,nid]);
 save();
