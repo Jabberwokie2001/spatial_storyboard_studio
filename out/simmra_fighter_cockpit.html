@@ -8,7 +8,7 @@
 
 <script src="assets/vendor/GLTFLoader.js"></script>
 
-</head><body><div id="hud"><b>SIMMRA WEBGL COCKPIT</b> | <span id="stat">READY</span> | <span id="gates">GATES 0/5</span> | <span id="zone">ZONE BASE</span> | I/K pitch, Y/U roll/bank, H/J yaw, 8/7 throttle, 6 zero thr, T rocket, 9 reset, 0 cam, G city</div>
+</head><body><div id="hud"><b>SIMMRA WEBGL COCKPIT</b> | <span id="stat">READY</span> | <span id="gates">GATES 0/5</span> | <span id="zone">ZONE BASE</span> | I/K pitch, Y/U roll/bank, H/J yaw, 8/7 throttle, 6 zero thr, T rocket, 9 reset, 0 cam, G city, P tools | <a href='spatial_storyboard_studio.html' style='color:#7dd3fc'>Canvas</a> <button id='drwBtn' type='button' style='font:11px monospace'>Tools [P]</button></div>
 
 <script>
 
@@ -16,7 +16,7 @@ const CITIES = {"ottawa": [{"x": -56, "z": -35, "w": 6, "d": 6, "h": 10}, {"x": 
 
 let px = 0, py = 18, pz = 28, gatesHit = 0;
 
-const sc = new THREE.Scene(); sc.background = new THREE.Color(0x040914); sc.fog = new THREE.FogExp2(0x040914, 0.0045);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x9ec5e8); sc.fog = new THREE.FogExp2(0x9ec5e8, 0.0022);
 
 const cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.5, 2400);
 
@@ -26,7 +26,31 @@ sc.add(new THREE.AmbientLight(0x38bdf8, 0.8));
 
 const dl = new THREE.DirectionalLight(0xffffff, 0.95); dl.position.set(40, 80, 30); sc.add(dl);
 
-sc.add(new THREE.GridHelper(640, 64, 0x0ea5e9, 0x0c4a6e));
+const gridH = new THREE.GridHelper(640, 64, 0x0ea5e9, 0x0c4a6e); gridH.visible = false; sc.add(gridH);
+const _th = (x, z) => Math.sin(x * 0.014) * Math.cos(z * 0.014) * 14 + Math.sin((x + z) * 0.032) * 4 - 4;
+const _tGeo = new THREE.PlaneGeometry(960, 960, 96, 96); _tGeo.rotateX(-Math.PI / 2);
+const _pos = _tGeo.attributes.position, _cols = [];
+for (let i = 0; i < _pos.count; i++) {
+  const vx = _pos.getX(i), vz = _pos.getZ(i), vy = Math.abs(vx) < 38 ? Math.min(-2, _th(vx, vz)) : _th(vx, vz);
+  _pos.setY(i, vy);
+  const c = vy < 0.5 ? [0.64, 0.59, 0.44] : (vy < 7.5 ? [0.30, 0.48, 0.24] : [0.46, 0.47, 0.45]);
+  _cols.push(c[0], c[1], c[2]);
+}
+_tGeo.setAttribute('color', new THREE.Float32BufferAttribute(_cols, 3)); _tGeo.computeVertexNormals();
+sc.add(new THREE.Mesh(_tGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 })));
+const _wat = new THREE.Mesh(new THREE.PlaneGeometry(960, 960), new THREE.MeshStandardMaterial({ color: 0x2b6f94, roughness: 0.22, metalness: 0.1, transparent: true, opacity: 0.82 }));
+_wat.rotation.x = -Math.PI / 2; _wat.position.y = -0.6; sc.add(_wat);
+const _trM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.7, 5, 6), new THREE.MeshStandardMaterial({ color: 0x4e3926 }), 180);
+const _cnM = new THREE.InstancedMesh(new THREE.ConeGeometry(3.2, 9, 7), new THREE.MeshStandardMaterial({ color: 0x2b4d23, roughness: 0.9 }), 180);
+const _dum = new THREE.Object3D(); let _ti = 0;
+for (let s = 1; s < 900 && _ti < 180; s++) {
+  const tx = Math.sin(s * 12.9898) * 390, tz = Math.cos(s * 78.233) * 390;
+  if (Math.abs(tx) < 46) continue; const ty = _th(tx, tz); if (ty < 0.8) continue;
+  const scT = 0.85 + (s % 5) * 0.14;
+  _dum.position.set(tx, ty + 2.5 * scT, tz); _dum.scale.setScalar(scT); _dum.updateMatrix(); _trM.setMatrixAt(_ti, _dum.matrix);
+  _dum.position.set(tx, ty + 7.5 * scT, tz); _dum.updateMatrix(); _cnM.setMatrixAt(_ti, _dum.matrix); _ti++;
+}
+_trM.count = _ti; _cnM.count = _ti; sc.add(_trM, _cnM);
 
 const player = new THREE.Group(); player.rotation.order = "YXZ"; sc.add(player);
 
@@ -298,5 +322,18 @@ function loop() {
 
 loop();
 
+
+const _drw = document.createElement('div');
+_drw.style.cssText = 'display:none;position:fixed;top:52px;right:12px;z-index:3;width:270px;max-height:72vh;overflow:auto;background:rgba(12,18,16,0.9);border:1px solid #4d6b53;border-radius:6px;padding:10px;font:11px monospace;color:#e2e8f0';
+const _tabs = document.createElement('div'); _tabs.style.cssText = 'display:flex;gap:6px;margin-bottom:8px';
+const _bCtl = document.createElement('button'); _bCtl.type = 'button'; _bCtl.textContent = 'Controls';
+const _bAst = document.createElement('button'); _bAst.type = 'button'; _bAst.textContent = 'Assets';
+const _pane = document.createElement('div'); _tabs.append(_bCtl, _bAst); _drw.append(_tabs, _pane); document.body.appendChild(_drw);
+function _showCtl() { _pane.textContent = ''; ['I / K : Pitch', 'Y / U : Roll / bank', 'H / J : Yaw', '8 / 7 : Throttle (6 = zero)', 'T : Homing rocket', '9 : Reset | 0 : Camera', 'G : City | P : Toggle drawer'].forEach(t => { const d = document.createElement('div'); d.textContent = t; d.style.margin = '4px 0'; _pane.appendChild(d); }); }
+function _showAst() { _pane.textContent = ''; const raw = JSON.parse(localStorage.getItem('aether_storyboard_promoted_v1') || 'null'); const list = (raw && raw.items) || []; if (!list.length) { _pane.textContent = 'No promoted cards yet. Approve cards on Canvas and click Promote.'; return; } list.forEach(it => { const row = document.createElement('div'); row.style.cssText = 'display:flex;justify-content:space-between;gap:6px;margin:5px 0'; const lb = document.createElement('span'); lb.textContent = it.t || it.id; const sp = document.createElement('button'); sp.type = 'button'; sp.textContent = 'Drop'; sp.onclick = () => { if (!it.glb || !THREE.GLTFLoader) return; new THREE.GLTFLoader().load(it.glb, g => { g.scene.position.set(px - Math.sin(yaw) * 28, py, pz - Math.cos(yaw) * 28); g.scene.rotation.y = yaw; g.scene.scale.setScalar(1.5); placeGrp.add(g.scene); }); }; row.append(lb, sp); _pane.appendChild(row); }); }
+_bCtl.onclick = _showCtl; _bAst.onclick = _showAst; _showCtl();
+function _togDrw() { _drw.style.display = _drw.style.display === 'none' ? 'block' : 'none'; }
+document.getElementById('drwBtn').onclick = _togDrw;
+addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'p') _togDrw(); });
 </script></body></html>
 
