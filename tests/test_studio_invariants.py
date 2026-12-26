@@ -252,5 +252,17 @@ class StudioInvariantTests(unittest.TestCase):
             srv.shutdown(); srv.server_close()
         self.assertFalse(cdir.exists())
 
+    def test_no_orphaned_scripts_in_repo(self):
+        sdir = ss.APP_ROOT / 'scripts'
+        pool = ''
+        for f in list(sdir.glob('*.py')) + list((ss.APP_ROOT / 'tests').glob('*.py')) + list((ss.APP_ROOT / 'out').glob('*.html')):
+            pool += '\n' + f.read_text(encoding='utf-8', errors='replace')
+        standalone = {'storyboard_server.py', 'project_lock_cli.py', 'vfx_strip_forge.py'}
+        for py in sorted(sdir.glob('*.py')):
+            if py.name in standalone:
+                continue
+            refs = pool.count(py.stem) + pool.count(py.name)
+            self.assertGreater(refs, 0, f'orphaned script: {py.name}')
+
 if __name__ == "__main__":
     unittest.main()
