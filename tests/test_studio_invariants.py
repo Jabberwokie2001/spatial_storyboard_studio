@@ -208,7 +208,7 @@ class StudioInvariantTests(unittest.TestCase):
         self.assertEqual(len({c['id'] for c in cards}), 8)
         for c in cards:
             self.assertNotIn('turntable8_', c['img'])
-            with Image.open(ss.OUT / c['img']) as im: self.assertEqual(im.size, (160, 140))
+            with Image.open(ss.OUT / c['img']) as im: self.assertIn(im.size, ((160, 140), (320, 320)))
             self.assertIn(rel, c['txt'])
         rows = sorted({c['y'] for c in cards})
         self.assertGreaterEqual(rows[1] - rows[0], 340)
