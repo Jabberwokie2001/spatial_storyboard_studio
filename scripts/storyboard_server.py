@@ -580,12 +580,34 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     return self._json(200, {'ok': True, 'next_node': _nxt})
                 if _req_tool == 'sprite-8dir':
                     from iterative_mesh_step import bake_8dir_strip as _b8, build_iterative_step as _bis8
-                    _grel = _pm.group(1) if _pm else ''
+                    _gm8 = _re_card.search(r'([A-Za-z0-9_./-]+\.glb)', notes_s + ' ' + str(body.get('linked', '')))
+                    _grel = _pm.group(1) if _pm else (_gm8.group(1) if _gm8 else '')
                     if not _grel and _img_arg:
                         _grel = str(_bis8(f'{sid}_src', img_rel=_img_arg, stage='auto').get('glb', ''))
                     if not _grel:
                         return self._json(422, {'ok': False, 'error': 'missing_glb_or_img'})
-                    _strip_rel = _b8(_grel, out_name=f'turntable8_{sid}.png', amber=('amber' in blob))
+                    _strip_rel = ''
+                    _g8_abs = resolve_out_file(OUT, _grel)
+                    if _g8_abs:
+                        try:
+                            import subprocess as _sp8
+                            from PIL import Image as _ImS8
+                            from iterative_mesh_step import _find_blender as _fb8
+                            _bl8 = _fb8()
+                            _tmp8 = OUT / 'circle3_scratch' / f'eevee8_{sid}'
+                            if _bl8:
+                                _sp8.run([_bl8, '--background', '--python', str(APP_ROOT / 'scripts' / 'blender_8dir_render.py'), '--', str(_g8_abs), str(_tmp8), sid], check=True, capture_output=True, timeout=120)
+                                _frames = [_ImS8.open(_tmp8 / f'{sid}_v{k}.png').convert('RGB') for k in range(8)]
+                                _st = _ImS8.new('RGB', (320 * 8, 320))
+                                for k, _fr in enumerate(_frames):
+                                    _st.paste(_fr, (k * 320, 0))
+                                _strip_rel = f'storyboard_exports/turntable8_{sid}.png'
+                                (OUT / _strip_rel).parent.mkdir(parents=True, exist_ok=True)
+                                _st.save(OUT / _strip_rel)
+                        except (OSError, ValueError, _sp8.SubprocessError):
+                            _strip_rel = ''
+                    if not _strip_rel:
+                        _strip_rel = _b8(_grel, out_name=f'turntable8_{sid}.png', amber=('amber' in blob))
                     _ascii = ''
                     try:
                         from PIL import Image as _ImA
