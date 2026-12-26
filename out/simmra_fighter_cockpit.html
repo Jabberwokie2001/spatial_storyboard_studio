@@ -373,5 +373,29 @@ window._stepAgents = () => {
   }
 };
 addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'd') window._dronesOn = !window._dronesOn; });
+
+(function(){
+  const el = document.createElement('div');
+  el.style.cssText = 'display:none;position:fixed;top:52px;left:12px;z-index:3;min-width:190px;padding:8px 10px;background:rgba(4,9,20,0.88);border:1px solid #38bdf8;border-radius:6px;font:11px/1.45 monospace;color:#e2e8f0;white-space:pre';
+  document.body.appendChild(el);
+  let open = false, frames = 0, t0 = performance.now();
+  addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'm') { open = !open; el.style.display = open ? 'block' : 'none'; t0 = performance.now(); frames = 0; } });
+  function tick(now) {
+    requestAnimationFrame(tick);
+    if (!open) return;
+    frames++;
+    const dt = now - t0;
+    if (dt < 250) return;
+    const fps = (frames * 1000) / dt, ms = dt / frames;
+    const r = (ren && ren.info && ren.info.render) || {}, mem = (ren && ren.info && ren.info.memory) || {};
+    const ags = window._agents || [];
+    el.textContent = 'FPS: ' + fps.toFixed(1) + ' (' + ms.toFixed(2) + ' ms)\n' +
+      'Draws: ' + (r.calls || 0) + ' | Tris: ' + (r.triangles || 0) + '\n' +
+      'Geos: ' + (mem.geometries || 0) + ' | Tex: ' + (mem.textures || 0) + '\n' +
+      'Agents: ' + ags.length + ' | Drones[D]: ' + (window._dronesOn ? 'ON' : 'OFF');
+    t0 = now; frames = 0;
+  }
+  requestAnimationFrame(tick);
+})();
 </script></body></html>
 
