@@ -146,7 +146,7 @@ fetch("/api/placements").then(r => r.ok ? r.json() : []).then(d => {
 
         g.scene.scale.setScalar(scVal);
 
-        placeGrp.add(g.scene);
+        placeGrp.add(g.scene); if (window._regAgent) window._regAgent(g.scene, it);
 
       }, undefined, () => {});
 
@@ -306,7 +306,7 @@ function loop() {
 
     String((it.rules || []).join(" ")).replace(/\b(gravity|top_speed|radius)\s*[=:]\s*(-?[\d.]+)/gi, (_, k, val) => { v[k.toLowerCase()] = Number(val); });
 
-    const dx = px - Number(it.x || 0) * 0.25, dz = pz - Number(it.z || 0) * 0.05;
+    const dx = px - Number(it.x || 0) * 0.25, dz = pz - Number(it.z || 0) * 0.25;
 
     if (Math.hypot(dx, dz) <= v.radius * 0.25) { zHits++; if (v.gravity) zGrav += v.gravity; if (v.top_speed != null) zTop = zTop == null ? v.top_speed : Math.min(zTop, v.top_speed); }
 
@@ -316,6 +316,7 @@ function loop() {
 
   if (zEl) zEl.textContent = zHits ? ("ZONE " + zHits + " g=" + zGrav.toFixed(1) + (zTop != null ? " cap=" + zTop : "")) : "ZONE BASE";
 
+  if (window._stepAgents) window._stepAgents();
   ren.render(sc, cam);
 
 }
@@ -335,5 +336,42 @@ _bCtl.onclick = _showCtl; _bAst.onclick = _showAst; _showCtl();
 function _togDrw() { _drw.style.display = _drw.style.display === 'none' ? 'block' : 'none'; }
 document.getElementById('drwBtn').onclick = _togDrw;
 addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'p') _togDrw(); });
+
+window._agents = []; window._dronesOn = true; window._selAgent = null;
+function _parseMech(it) {
+  const txt = [it && it.t, it && it.name, it && it.txt].concat((it && it.rules) || []).join(' ');
+  const m = { role: 'craft', domain: 'air', max_slope: 0.45, speed: 0.35 };
+  txt.replace(/\b(role|domain|medium)\s*[=:]\s*(building|stationary|craft|mobile|air|ground|water|amphibious)\b/gi, (_, k, v) => { const lv = v.toLowerCase(); if (k.toLowerCase() === 'role') m.role = (lv === 'building' || lv === 'stationary') ? 'building' : 'craft'; else m.domain = lv; });
+  txt.replace(/\b(max_slope|speed)\s*[=:]\s*([\d.]+)/gi, (_, k, v) => { m[k.toLowerCase()] = Math.max(0.02, Number(v) || 0.35); });
+  return m;
+}
+window._regAgent = (obj, it) => {
+  const mech = _parseMech(it);
+  const ag = { obj, name: String((it && (it.name || it.t)) || 'unit'), mech, vx: 0, vy: 0, vz: 0, yaw: Number((it && it.yaw) || 0), hoop: window._agents.length % hoops.length, obs: [0,0,0,0,0,0,0] };
+  if (mech.role === 'building') ag.obj.position.y = _th(ag.obj.position.x, ag.obj.position.z);
+  window._agents.push(ag);
+};
+window._stepAgents = () => {
+  if (!window._dronesOn) return;
+  for (const ag of window._agents) {
+    if (ag.mech.role === 'building') continue;
+    const tgt = hoops[ag.hoop].m.position, pos = ag.obj.position;
+    const dx = tgt.x - pos.x, dy = tgt.y - pos.y, dz = tgt.z - pos.z;
+    const desired = Math.atan2(-dx, -dz);
+    let diff = desired - ag.yaw; while (diff > Math.PI) diff -= 2 * Math.PI; while (diff < -Math.PI) diff += 2 * Math.PI;
+    ag.yaw += Math.max(-0.04, Math.min(0.04, diff * 0.08));
+    const nx = pos.x - Math.sin(ag.yaw) * ag.mech.speed, nz = pos.z - Math.cos(ag.yaw) * ag.mech.speed;
+    const curH = _th(pos.x, pos.z), nxtH = _th(nx, nz), slope = Math.abs(nxtH - curH) / Math.max(0.1, ag.mech.speed);
+    if (ag.mech.domain === 'ground' && (nxtH < -0.4 || slope > ag.mech.max_slope)) { ag.yaw += 0.35; continue; }
+    if (ag.mech.domain === 'water' && nxtH > -0.6) { ag.yaw += 0.35; continue; }
+    ag.vx = nx - pos.x; ag.vz = nz - pos.z; pos.x = nx; pos.z = nz;
+    if (ag.mech.domain === 'air') { const ty = Math.max(curH + 8, tgt.y); ag.vy = (ty - pos.y) * 0.03; pos.y += ag.vy; }
+    else if (ag.mech.domain === 'water') { ag.vy = 0; pos.y = -0.3; }
+    else { ag.vy = nxtH - pos.y; pos.y = nxtH; }
+    ag.obj.rotation.y = ag.yaw; ag.obs = [dx, dy, dz, ag.vx, ag.vy, ag.vz, ag.yaw];
+    if (Math.hypot(dx, dz) < 18) ag.hoop = (ag.hoop + 1) % hoops.length;
+  }
+};
+addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'd') window._dronesOn = !window._dronesOn; });
 </script></body></html>
 
