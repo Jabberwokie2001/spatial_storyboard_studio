@@ -258,7 +258,25 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             import studio_job_queue as _jq
             _qp = STUDIO_ROOT / 'ledgers' / 'studio_job_queue.json'
             _jb = _jq.enqueue_job(body.get('node_id', ''), tool=body.get('tool', 'auto'), notes=body.get('notes', ''), path=_qp)
+            if isinstance(body.get('node'), dict) or body.get('linked'):
+                _qall = _jq.load_queue(_qp)
+                for _row in _qall:
+                    if _row.get('id') == _jb.get('id'):
+                        if isinstance(body.get('node'), dict):
+                            _row['node'] = body['node']
+                        if body.get('linked'):
+                            _row['linked'] = str(body['linked'])[:1200]
+                _jq.save_queue(_qall, _qp)
             return self._json(200, {'ok': True, 'job': _jb})
+        if self.path == '/api/queue/remove':
+            import sys as _sys_qr
+            _sys_qr.path.insert(0, str(APP_ROOT / 'scripts'))
+            import studio_job_queue as _jqr
+            _qp = STUDIO_ROOT / 'ledgers' / 'studio_job_queue.json'
+            _jid = str(body.get('id') or '')
+            _kept = [x for x in _jqr.load_queue(_qp) if str(x.get('id')) != _jid]
+            _jqr.save_queue(_kept, _qp)
+            return self._json(200, {'ok': True, 'remaining': len(_kept)})
         if self.path == '/api/queue/run':
             import sys as _sys_q
             _sys_q.path.insert(0, str(APP_ROOT / 'scripts'))

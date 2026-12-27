@@ -503,7 +503,7 @@ save();
 };
 nb.appendChild(_tsel);
 mkBtn('Agent Step','agent-step','pri',()=>triggerSinglePaneLoop(n,_tsel.value));
-mkBtn('Queue','queue-step','',()=>fetch('/api/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({node_id:n.id,tool:_tsel.value,notes:String(n.txt||'')})}).then(r=>r.json()).then(j=>{const b=document.getElementById('syncBadge');
+mkBtn('Queue','queue-step','',()=>fetch('/api/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({node_id:n.id,tool:_tsel.value,notes:String(n.txt||''),node:{id:n.id,t:n.t,txt:n.txt,img:n.img,x:n.x,y:n.y},linked:linkedText(n)})}).then(r=>r.json()).then(j=>{const b=document.getElementById('syncBadge');
 if(b&&j.job)b.textContent='Queued #'+j.job.order+' ('+j.job.tool+')';if(window._refreshQueuePanel)window._refreshQueuePanel(true);
 }).catch(()=>{}));
 const _visBtns=n.buttons||(state.ui&&state.ui.cardButtons)||['prep','3d','best-ball'];
@@ -1057,7 +1057,7 @@ sync();
     ttl.textContent = 'Job Queue (' + pend + ' pending / ' + items.length + ')';
     lst.textContent = '';
     if (!items.length) { lst.textContent = 'Queue is empty.'; return; }
-    items.forEach(jb => { const row = document.createElement('div'); row.style.padding = '2px 0'; row.textContent = '#' + (jb.order || '?') + ' [' + (jb.status || 'pending') + '] ' + (jb.tool || 'auto') + ' -> ' + (jb.node_id || ''); lst.appendChild(row); });
+    items.forEach(jb => { const row = document.createElement('div'); row.style.cssText = 'display:flex;justify-content:space-between;gap:6px;padding:2px 0;border-bottom:1px solid #1e293b'; const tx = document.createElement('span'); tx.textContent = '#' + (jb.order || '?') + ' [' + (jb.status || 'pending') + '] ' + (jb.tool || 'auto') + ' -> ' + (jb.node_id || '') + (jb.error ? ' (' + jb.error + ')' : ''); const rm = document.createElement('button'); rm.type = 'button'; rm.textContent = 'x'; rm.title = 'Remove job'; rm.onclick = async () => { await fetch('/api/queue/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: jb.id }) }); await window._refreshQueuePanel(true); }; row.append(tx, rm); lst.appendChild(row); });
   };
   runB.onclick = async () => {
     runB.disabled = true; runB.textContent = 'Running...';
