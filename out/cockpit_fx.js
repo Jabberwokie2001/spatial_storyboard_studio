@@ -1,11 +1,11 @@
 window._fxBolts = []; window._fxSparks = []; window._fxRings = [];
 window._initFx = function(sc) {
   if (window._fxBolts.length) return;
-  const bG = new THREE.BoxGeometry(0.45, 0.45, 3.6), bM = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+  const bG = new THREE.BoxGeometry(0.11, 0.11, 0.95), bM = new THREE.MeshBasicMaterial({ color: 0xfde047 });
   for (let i = 0; i < 24; i++) { const m = new THREE.Mesh(bG, bM); m.visible = false; sc.add(m); window._fxBolts.push({ m, vx: 0, vy: 0, vz: 0, life: 0, owner: null, fragR: 10 }); }
-  const sG = new THREE.BoxGeometry(0.7, 0.7, 0.7), sM = new THREE.MeshBasicMaterial({ color: 0xfb923c });
+  const sG = new THREE.BoxGeometry(0.18, 0.18, 0.18), sM = new THREE.MeshBasicMaterial({ color: 0xfb923c });
   for (let i = 0; i < 32; i++) { const m = new THREE.Mesh(sG, sM); m.visible = false; sc.add(m); window._fxSparks.push({ m, vx: 0, vy: 0, vz: 0, life: 0 }); }
-  const rG = new THREE.RingGeometry(1.0, 1.8, 20), rM = new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending });
+  const rG = new THREE.RingGeometry(0.28, 0.5, 20), rM = new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending });
   for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(rG, rM); m.visible = false; sc.add(m); window._fxRings.push({ m, life: 0, maxL: 28 }); }
 };
 window._spawnFrag = function(pos, cam) {
@@ -22,10 +22,10 @@ window._stepFx = function(cam) {
     for (const ag of (window._agents || [])) { if (ag === b.owner || ag.respawn > 0 || ag.mech.role === 'building') continue; if (ag.obj.position.distanceTo(b.m.position) <= b.fragR) { b.life = 0; ag.hp = Math.max(0, ag.hp - 1); window._spawnFrag(b.m.position, cam); if (ag.hp === 0) { ag.mode = 'frag'; ag.respawn = 180; ag.obj.visible = false; } break; } }
     if (b.life <= 0) b.m.visible = false; }
   for (const sp of window._fxSparks) { if (sp.life <= 0) continue; sp.life--; sp.m.position.x += sp.vx; sp.m.position.y += sp.vy; sp.m.position.z += sp.vz; if (sp.life <= 0) sp.m.visible = false; }
-  for (const rg of window._fxRings) { if (rg.life <= 0) continue; rg.life--; rg.m.scale.setScalar(1 + (rg.maxL - rg.life) * 0.65); rg.m.lookAt(cam.position); if (rg.life <= 0) rg.m.visible = false; }
+  for (const rg of window._fxRings) { if (rg.life <= 0) continue; rg.life--; rg.m.scale.setScalar(1 + (rg.maxL - rg.life) * 0.22); rg.m.lookAt(cam.position); if (rg.life <= 0) rg.m.visible = false; }
 };
 window._plumeGeo = null; window._plumeMats = {};
-window._attachPlume = function(obj, kind) {
+window._attachPlume = function(obj, kind, scale) {
   if (!obj || !kind) return;
   const k = String(kind).toLowerCase();
   const col = k === 'cyan' ? 0x38bdf8 : (k === 'violet' ? 0xc084fc : (k === 'amber' ? 0xfb923c : 0));
@@ -33,7 +33,7 @@ window._attachPlume = function(obj, kind) {
   if (!window._plumeGeo) { window._plumeGeo = new THREE.ConeGeometry(0.09, 0.45, 8); window._plumeGeo.rotateX(Math.PI / 2); }
   if (!window._plumeMats[k]) window._plumeMats[k] = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
   const cn = new THREE.Mesh(window._plumeGeo, window._plumeMats[k]);
-  cn.position.set(0, 0, 0.65); obj.add(cn);
+  const sc = Number.isFinite(Number(scale)) && Number(scale) > 0 ? Math.min(6, Math.max(0.15, Number(scale))) : 1; cn.scale.setScalar(sc); cn.position.set(0, 0, 0.65 * sc); obj.add(cn);
 };
 window._weather = 'clear'; window._atm = null;
 window._initAtmosphere = function(sc) {
