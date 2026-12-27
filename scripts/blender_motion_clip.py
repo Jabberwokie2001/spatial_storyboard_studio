@@ -1,0 +1,35 @@
+import math, sys
+import bpy
+
+def main():
+    argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    if len(argv) < 2:
+        raise SystemExit('usage: blender --background --python blender_motion_clip.py -- <in.glb> <out.glb> [hover|bank|spin] [frames]')
+    src_glb, dst_glb = argv[0], argv[1]
+    clip = (argv[2] if len(argv) > 2 else 'hover').strip().lower()
+    frames = max(12, int(argv[3])) if len(argv) > 3 else 48
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=src_glb)
+    roots = [o for o in bpy.context.scene.objects if o.parent is None]
+    rig = bpy.data.objects.new('MotionRig', None)
+    bpy.context.scene.collection.objects.link(rig)
+    for o in roots:
+        o.parent = rig
+    sc = bpy.context.scene
+    sc.render.fps = 24
+    sc.frame_start = 1
+    sc.frame_end = frames + 1
+    rig.rotation_mode = 'XYZ'
+    for step in range(5):
+        fr = 1 + int(round((frames * step) / 4.0))
+        ph = (2.0 * math.pi * step) / 4.0
+        rig.location = (0.0, 0.0, 0.25 * math.sin(ph) if clip == 'hover' else 0.0)
+        rig.rotation_euler = (0.0, 0.28 * math.sin(ph) if clip == 'bank' else 0.0, ph if clip == 'spin' else 0.0)
+        rig.keyframe_insert(data_path='location', frame=fr)
+        rig.keyframe_insert(data_path='rotation_euler', frame=fr)
+    if rig.animation_data and rig.animation_data.action:
+        rig.animation_data.action.name = clip
+    bpy.ops.export_scene.gltf(filepath=dst_glb, export_format='GLB', export_animations=True)
+
+if __name__ == '__main__':
+    main()

@@ -273,6 +273,8 @@ def test_boundary_edge_tuples_and_ledgers():
     html = (rt / 'out' / 'spatial_storyboard_studio.html').read_text(encoding='utf-8')
     assert not re.search(r'edges\.push\(\s*\{\s*a\s*:', html), 'edges must use [from, to] tuples'
     assert (rt / 'scripts' / 'trellis_batch.py').is_file()
+    assert (rt / 'scripts' / 'trellis_stub_example.py').is_file()
+    assert (rt / 'scripts' / 'blender_motion_clip.py').is_file()
     sf = rt / 'ledgers' / 'storyboard_state.json'
     if sf.is_file():
         db = json.loads(sf.read_text(encoding='utf-8-sig'))
