@@ -457,7 +457,7 @@ const mkBtn=(lbl,act,cls,fn)=>{const bt=document.createElement('button');bt.type
 mkBtn('Approve','approve','ok',()=>{n.st=n.st==='app'?'':'app';save();render();});
 mkBtn('Rename','rename','',()=>{const nv=prompt('Display name (keeps file paths intact):',n.t||'');if(!nv)return;if(!n.orig_t)n.orig_t=n.t||'';n.t=nv.trim();save();render();});
 mkBtn('Path','path','',()=>{const g=(String(n.txt||'').match(/[A-Za-z0-9_./-]+\.glb/)||['none'])[0];const msg='img: out/'+(n.img||'none')+'\nglb: out/'+g+(n.orig_t?'\norig: '+n.orig_t:'');if(navigator.clipboard)navigator.clipboard.writeText(msg).catch(()=>{});prompt('Disk paths (copied):',msg);});
-const _jb=window._jobBadgeMap&&window._jobBadgeMap[String(n.id)];if(_jb){const pill=document.createElement('span');pill.className='pill';pill.style.cssText='font-size:10px;padding:1px 5px;border-radius:3px;border:1px solid '+(_jb.state==='failed'?'#ef4444':'#22c55e')+';color:'+(_jb.state==='failed'?'#fca5a5':'#86efac');pill.textContent=_jb.state+(_jb.tool?' '+_jb.tool:'');if(_jb.detail)pill.title=_jb.detail;btns.appendChild(pill);}
+const _jb=window._jobBadgeMap&&window._jobBadgeMap[String(n.id)];if(_jb){mkBtn(_jb.state+(_jb.tool?' '+_jb.tool:''),'job-pill',_jb.state==='failed'?'':'ok',()=>{if(_jb.detail)alert(_jb.detail);});}
 
 
 
