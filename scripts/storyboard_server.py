@@ -187,7 +187,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             return self._json(200, {'project': proj, 'state': load_db().get('projects', {}).get(proj)})
         if u.path == '/api/environment':
             _ef = STUDIO_ROOT / 'ledgers' / 'sky_mmo_environment.json'
-            _def_env = {'water_level': -0.6, 'lighting': 'day', 'terrain_amplitude': 1.0}
+            _def_env = {'water_level': -0.6, 'lighting': 'day', 'weather': 'clear', 'terrain_amplitude': 1.0}
             return self._json(200, json.loads(_ef.read_text(encoding='utf-8')) if _ef.exists() else _def_env)
         if u.path == '/api/placements':
             f = STUDIO_ROOT / 'ledgers' / 'sky_mmo_scene_placements.json'
@@ -304,9 +304,12 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             return self._json(200, {'ok': True, 'ran': len(_done), 'items': _done})
         if self.path == '/api/environment':
             _lt = str(body.get('lighting') or 'day').lower()
-            if _lt not in ('day', 'dusk', 'night'):
+            if _lt not in ('day', 'dusk', 'moon', 'night'):
                 _lt = 'day'
-            _env_obj = {'water_level': max(-20.0, min(40.0, float(body.get('water_level', -0.6)))), 'lighting': _lt, 'terrain_amplitude': max(0.3, min(2.2, float(body.get('terrain_amplitude', 1.0))))}
+            _wt = str(body.get('weather') or 'clear').lower()
+            if _wt not in ('clear', 'overcast', 'rain', 'snow'):
+                _wt = 'clear'
+            _env_obj = {'water_level': max(-20.0, min(40.0, float(body.get('water_level', -0.6)))), 'lighting': _lt, 'weather': _wt, 'terrain_amplitude': max(0.3, min(2.2, float(body.get('terrain_amplitude', 1.0))))}
             _ef = STUDIO_ROOT / 'ledgers' / 'sky_mmo_environment.json'
             _ef.parent.mkdir(parents=True, exist_ok=True)
             _ef.write_text(json.dumps(_env_obj, indent=2) + '\n', encoding='utf-8')

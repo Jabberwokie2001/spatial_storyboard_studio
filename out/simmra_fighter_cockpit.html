@@ -360,6 +360,8 @@ window._regAgent = (obj, it) => {
 };
 window._stepAgents = () => {
   if (!window._dronesOn) return;
+  if (!window._lockRing) { window._lockRing = new THREE.Mesh(new THREE.RingGeometry(4.2, 5.1, 24), new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })); window._lockRing.visible = false; sc.add(window._lockRing); }
+  window._lockedTarget = null;
   if (window._initFx) { window._initFx(sc); window._stepFx(cam); }
   if (window._initAtmosphere) { window._initAtmosphere(sc); window._stepAtmosphere(cam); }
   if (window._spawnRichTrees) window._spawnRichTrees(sc, _th);
@@ -378,7 +380,7 @@ window._stepAgents = () => {
     const homeD = Math.hypot(pos.x - m.home_x, pos.z - m.home_z);
     if (near && nearD <= m.react_r && homeD <= m.leash_r && m.react) {
       ag.mode = m.react;
-      if (m.react === 'chase') { tx = near.obj.position.x; ty = near.obj.position.y; tz = near.obj.position.z; ag.cdT = Math.max(0, ag.cdT - 1 / 60); if (nearD <= m.fire_r) { ag.lockT += 1 / 60; if (ag.lockT >= m.lock_s && ag.cdT <= 0 && window._spawnBolt) { ag.mode = 'launching'; window._spawnBolt(ag, near); ag.lockT = 0; ag.cdT = m.cooldown_s; } else ag.mode = 'targeting'; } }
+      if (m.react === 'chase') { tx = near.obj.position.x; ty = near.obj.position.y; tz = near.obj.position.z; ag.cdT = Math.max(0, ag.cdT - 1 / 60); if (nearD <= m.fire_r) { ag.lockT += 1 / 60; if (ag.lockT >= m.lock_s && ag.cdT <= 0 && window._spawnBolt) { ag.mode = 'launching'; window._spawnBolt(ag, near); ag.lockT = 0; ag.cdT = m.cooldown_s; } else { ag.mode = 'targeting'; window._lockedTarget = near; } } }
       else if (m.react === 'flee' || m.react === 'avoid') { tx = pos.x + (pos.x - near.obj.position.x) * 2; tz = pos.z + (pos.z - near.obj.position.z) * 2; }
     } else { ag.mode = 'patrol'; if (homeD > m.leash_r) { tx = m.home_x; tz = m.home_z; } }
     const dx = (tx + sx) - pos.x, dy = ty - pos.y, dz = (tz + sz) - pos.z;
@@ -396,6 +398,7 @@ window._stepAgents = () => {
     ag.obj.rotation.y = ag.yaw; ag.obs = [dx, dy, dz, ag.vx, ag.vy, ag.vz, ag.yaw, near ? nearD : -1, ag.mode === 'chase' ? 1 : 0];
     if (ag.mode === 'patrol' && m.patrol === 'hoops' && Math.hypot(dx, dz) < 18) ag.hoop = (ag.hoop + 1) % hoops.length;
   }
+  if (window._lockRing) { const lt = window._lockedTarget; window._lockRing.visible = Boolean(lt && lt.obj && lt.respawn <= 0); if (window._lockRing.visible) { window._lockRing.position.copy(lt.obj.position); window._lockRing.lookAt(cam.position); } }
 };
 addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'd') window._dronesOn = !window._dronesOn; });
 
@@ -469,7 +472,7 @@ addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && 
   mkW('Rain', () => { window._weather = 'rain'; });
   mkW('Snow', () => { window._weather = 'snow'; });
   mkW('Clear', () => { window._weather = 'clear'; });
-  fetch('/api/environment').then(r => r.ok ? r.json() : null).then(ev => { if (!ev) return; if (typeof _wat !== 'undefined' && Number.isFinite(Number(ev.water_level))) _wat.position.y = Number(ev.water_level); if (ev.lighting) _applyLight(String(ev.lighting)); if (Number.isFinite(Number(ev.terrain_amplitude))) { _tAmp = Number(ev.terrain_amplitude); tSl.value = String(_tAmp); tSl.oninput(); } }).catch(() => {});
+  fetch('/api/environment').then(r => r.ok ? r.json() : null).then(ev => { if (!ev) return; if (typeof _wat !== 'undefined' && Number.isFinite(Number(ev.water_level))) _wat.position.y = Number(ev.water_level); if (ev.lighting) _applyLight(String(ev.lighting)); if (ev.weather) window._weather = String(ev.weather); if (Number.isFinite(Number(ev.terrain_amplitude))) { _tAmp = Number(ev.terrain_amplitude); tSl.value = String(_tAmp); tSl.oninput(); } }).catch(() => {});
   mkW('Scale+', () => { if (window._selObj) { window._selObj.scale.multiplyScalar(1.2); updHud(); } });
   mkW('Scale-', () => { if (window._selObj) { window._selObj.scale.multiplyScalar(0.83); updHud(); } });
   mkW('Up+', () => { if (window._selObj) { window._selObj.position.y += 2; updHud(); } });
@@ -485,7 +488,7 @@ addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && 
   tSl.oninput = () => { _tAmp = Number(tSl.value); for (let i = 0; i < _pos.count; i++) { const vx = _pos.getX(i), vz = _pos.getZ(i); _pos.setY(i, Math.abs(vx) < 38 ? Math.min(-2, _th(vx, vz)) : _th(vx, vz)); } _pos.needsUpdate = true; _tGeo.computeVertexNormals(); };
   wBar.appendChild(tSl);
   mkW('+Tree', () => { if (_trM.count >= 260) return; const tx = px - Math.sin(yaw) * 28, tz = pz - Math.cos(yaw) * 28, ty = _th(tx, tz); _dum.position.set(tx, ty + 2.5, tz); _dum.scale.setScalar(1); _dum.updateMatrix(); _trM.setMatrixAt(_trM.count, _dum.matrix); _dum.position.set(tx, ty + 7.5, tz); _dum.updateMatrix(); _cnM.setMatrixAt(_cnM.count, _dum.matrix); _trM.count++; _cnM.count++; _trM.instanceMatrix.needsUpdate = true; _cnM.instanceMatrix.needsUpdate = true; });
-  mkW('Save', async () => { const items = (window._agents || []).map((a, i) => ({ ...(a.raw || {}), id: (a.raw && a.raw.id) ? a.raw.id : ('ck_' + i), name: a.name, x: +(a.obj.position.x / 0.25).toFixed(3), y: +(a.obj.position.y / 0.08).toFixed(3), z: +(a.obj.position.z / 0.25).toFixed(3), yaw: +a.yaw.toFixed(4), scale: +a.obj.scale.x.toFixed(4) })); await fetch('/api/placements', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) }); await fetch('/api/environment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ water_level: typeof _wat !== 'undefined' ? +_wat.position.y.toFixed(2) : -0.6, lighting: window._envLight || 'day', terrain_amplitude: typeof _tAmp !== 'undefined' ? +_tAmp.toFixed(2) : 1.0 }) }); const st = document.getElementById('stat'); if (st) st.textContent = 'SAVED_' + items.length; });
+  mkW('Save', async () => { const items = (window._agents || []).map((a, i) => ({ ...(a.raw || {}), id: (a.raw && a.raw.id) ? a.raw.id : ('ck_' + i), name: a.name, x: +(a.obj.position.x / 0.25).toFixed(3), y: +(a.obj.position.y / 0.08).toFixed(3), z: +(a.obj.position.z / 0.25).toFixed(3), yaw: +a.yaw.toFixed(4), scale: +a.obj.scale.x.toFixed(4) })); await fetch('/api/placements', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) }); await fetch('/api/environment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ water_level: typeof _wat !== 'undefined' ? +_wat.position.y.toFixed(2) : -0.6, lighting: window._envLight || 'day', weather: window._weather || 'clear', terrain_amplitude: typeof _tAmp !== 'undefined' ? +_tAmp.toFixed(2) : 1.0 }) }); const st = document.getElementById('stat'); if (st) st.textContent = 'SAVED_' + items.length; });
   if (typeof _drw !== 'undefined') _drw.appendChild(wBar);
 })();
 </script><script src="cockpit_fx.js"></script></body></html>
