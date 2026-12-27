@@ -236,6 +236,7 @@ let _vfxPrev = performance.now();
 })(performance.now());
 
 addEventListener("mousemove", e => {
+  if (typeof _drw !== "undefined" && _drw.style.display === "block") return;
   mxN = Math.max(-1, Math.min(1, (e.clientX - innerWidth * 0.5) / (innerWidth * 0.38)));
   myN = Math.max(-1, Math.min(1, (e.clientY - innerHeight * 0.5) / (innerHeight * 0.38)));
   if (document.pointerLockElement === ren.domElement) { yaw -= e.movementX * 0.0024; pitch = Math.max(-1.15, Math.min(1.15, pitch - e.movementY * 0.0024)); }
@@ -334,7 +335,7 @@ const _pane = document.createElement('div'); _tabs.append(_bCtl, _bAst); _drw.ap
 function _showCtl() { _pane.textContent = ''; ['I / K : Pitch', 'Y / U : Roll / bank', 'H / J : Yaw', '8 / 7 : Throttle (6 = zero)', 'T : Homing rocket', '9 : Reset | 0 : Camera', 'G : City | P : Toggle drawer'].forEach(t => { const d = document.createElement('div'); d.textContent = t; d.style.margin = '4px 0'; _pane.appendChild(d); }); }
 function _showAst() { _pane.textContent = ''; const raw = JSON.parse(localStorage.getItem('aether_storyboard_promoted_v1') || 'null'); const list = (raw && raw.items) || []; if (!list.length) { _pane.textContent = 'No promoted cards yet. Approve cards on Canvas and click Promote.'; return; } list.forEach(it => { const row = document.createElement('div'); row.style.cssText = 'display:flex;justify-content:space-between;gap:6px;margin:5px 0'; const lb = document.createElement('span'); lb.textContent = it.t || it.id; const sp = document.createElement('button'); sp.type = 'button'; sp.textContent = 'Drop'; sp.onclick = () => { if (!it.glb || !THREE.GLTFLoader) return; new THREE.GLTFLoader().load(it.glb, g => { g.scene.position.set(px - Math.sin(yaw) * 28, py, pz - Math.cos(yaw) * 28); g.scene.rotation.y = yaw; g.scene.scale.setScalar(1.5); placeGrp.add(g.scene); }); }; row.append(lb, sp); _pane.appendChild(row); }); }
 _bCtl.onclick = _showCtl; _bAst.onclick = _showAst; _showCtl();
-function _togDrw() { _drw.style.display = _drw.style.display === 'none' ? 'block' : 'none'; }
+function _togDrw() { const open = _drw.style.display === 'none'; _drw.style.display = open ? 'block' : 'none'; if (open && document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); }
 document.getElementById('drwBtn').onclick = _togDrw;
 addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'p') _togDrw(); });
 

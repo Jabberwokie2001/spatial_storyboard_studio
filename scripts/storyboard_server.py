@@ -578,6 +578,33 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _warn = ' [note: add color ignored by uv-project]' if 'add color' in blob else ''
                     _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Asset') + f' [uv:{_plane}]', 'img': _prev_rel, 'txt': f'UV {_plane} -> {_out_rel}{_warn}', 'st': ''}
                     return self._json(200, {'ok': True, 'next_node': _nxt})
+                if _req_tool in ('zones', 'amber-zones'):
+                    _gm_z = _re_card.search(r'([A-Za-z0-9_./-]+\.glb)', notes_s + ' ' + str(body.get('linked', '')))
+                    _g_z = resolve_out_file(OUT, _pm.group(1) if _pm else (_gm_z.group(1) if _gm_z else ''))
+                    if _g_z:
+                        import numpy as _npz, trimesh as _tmz
+                        _pal = {'purple': (148, 72, 224), 'violet': (138, 82, 232), 'yellow': (236, 206, 56), 'gold': (218, 174, 54), 'amber': (217, 138, 43), 'green': (58, 186, 108), 'teal': (46, 138, 142), 'blue': (64, 132, 224), 'cyan': (56, 189, 248), 'red': (214, 68, 68), 'orange': (228, 122, 46), 'slate': (62, 74, 88), 'grey': (112, 124, 138), 'gray': (112, 124, 138), 'black': (28, 34, 42)}
+                        _picked = [_pal[w] for w in _re_card.findall(r'[a-z]+', blob) if w in _pal]
+                        _uniq = list(dict.fromkeys(_picked)) or ([(217, 138, 43), (62, 74, 88), (28, 34, 42)] if _req_tool == 'amber-zones' else [(64, 132, 224), (217, 138, 43), (46, 138, 142)])
+                        _mz = _tmz.load(str(_g_z), force='mesh')
+                        _vz = _npz.asarray(_mz.vertices, dtype=_npz.float64)
+                        _lo, _hi = _vz.min(axis=0), _vz.max(axis=0)
+                        _spn = _npz.maximum(1e-6, _hi - _lo)
+                        _wing = _npz.abs((_vz[:, 0] - (_lo[0] + _hi[0]) * 0.5) / (_spn[0] * 0.5))
+                        _nose = (_vz[:, 2] - _lo[2]) / _spn[2]
+                        _cols = _npz.tile(_npz.array(_uniq[0], dtype=_npz.uint8), (len(_vz), 1))
+                        if len(_uniq) > 1:
+                            _cols[_wing > 0.48] = _npz.array(_uniq[1], dtype=_npz.uint8)
+                        if len(_uniq) > 2:
+                            _cols[_nose > 0.66] = _npz.array(_uniq[2], dtype=_npz.uint8)
+                        _mz.visual.vertex_colors = _npz.column_stack([_cols, _npz.full((len(_vz), 1), 255, dtype=_npz.uint8)])
+                        _cs_z = _card_stem(title_s or _g_z.stem)
+                        _out_z = f'cards/{_cs_z}/{sid}_zones.glb'
+                        (OUT / _out_z).parent.mkdir(parents=True, exist_ok=True)
+                        _mz.export(str(OUT / _out_z))
+                        _record_card_artifact(_cs_z, _out_z, _req_tool)
+                        _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Asset') + f' [{_req_tool}]', 'img': _img_arg, 'txt': f'Zone colors ({len(_uniq)}) preserving mesh -> {_out_z}', 'st': ''}
+                        return self._json(200, {'ok': True, 'next_node': _nxt})
                 if _req_tool == 'bake-8dir':
                     from bake_8dir_to_glb import bake_8views_to_glb as _bk8
                     _gm_b = _re_card.search(r'([A-Za-z0-9_./-]+\.glb)', notes_s + ' ' + str(body.get('linked', '')))
