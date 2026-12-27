@@ -70,3 +70,36 @@ window._stepAtmosphere = function(cam, mode) {
   a.ctx.clearRect(0, 0, 320, 180);
   if (precip) { a.ctx.fillStyle = w === 'snow' ? 'rgba(241,245,249,0.55)' : 'rgba(186,230,253,0.45)'; for (const d of a.drops) { d.y = (d.y + d.v * (w === 'snow' ? 0.4 : 1.3)) % 180; a.ctx.beginPath(); a.ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); a.ctx.fill(); } }
 };
+window._richTreesDone = false;
+window._spawnRichTrees = function(sc, thFn) {
+  if (window._richTreesDone || !sc || typeof thFn !== 'function') return;
+  window._richTreesDone = true;
+  const makeFoliageTex = (base, hi, dk) => {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
+    const cx = cv.getContext('2d');
+    for (let i = 0; i < 42; i++) {
+      cx.fillStyle = i % 3 === 0 ? hi : (i % 3 === 1 ? base : dk);
+      const ang = i * 2.399, r = 6 + (i % 7) * 2.8;
+      cx.beginPath(); cx.arc(32 + Math.cos(ang) * r, 32 + Math.sin(ang) * r, 5 + (i % 4) * 2, 0, Math.PI * 2); cx.fill();
+    }
+    const tx = new THREE.CanvasTexture(cv); tx.needsUpdate = true; return tx;
+  };
+  const bCv = document.createElement('canvas'); bCv.width = 32; bCv.height = 64;
+  const bx = bCv.getContext('2d'); bx.fillStyle = '#e5e7eb'; bx.fillRect(0, 0, 32, 64); bx.fillStyle = '#334155';
+  for (let y = 4; y < 62; y += 7) bx.fillRect((y * 5) % 18, y, 8 + (y % 7), 2);
+  const birchBark = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(bCv), roughness: 0.9 });
+  const pineBark = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.95 });
+  const birchLeaf = new THREE.MeshStandardMaterial({ map: makeFoliageTex('#65a30d', '#a3e635', '#3f6212'), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.85 });
+  const pineLeaf = new THREE.MeshStandardMaterial({ map: makeFoliageTex('#166534', '#22c55e', '#052e16'), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.88 });
+  const grp = new THREE.Group(); const plG = new THREE.PlaneGeometry(7.2, 8.2); const trG = new THREE.CylinderGeometry(0.32, 0.55, 6.2, 6);
+  for (let i = 0; i < 64; i++) {
+    const s1 = Math.sin(i * 12.9898) * 43758.5453, s2 = Math.sin(i * 78.233) * 43758.5453;
+    const tx = ((s1 - Math.floor(s1)) - 0.5) * 620, tz = ((s2 - Math.floor(s2)) - 0.5) * 620;
+    const ty = thFn(tx, tz); if (Math.abs(tx) < 42 || ty < 0.8) continue;
+    const isBirch = i % 2 === 0; const u = new THREE.Group(); u.position.set(tx, ty, tz);
+    const tk = new THREE.Mesh(trG, isBirch ? birchBark : pineBark); tk.position.y = 3.1; u.add(tk);
+    for (let k = 0; k < 3; k++) { const cr = new THREE.Mesh(plG, isBirch ? birchLeaf : pineLeaf); cr.position.y = isBirch ? 7.0 : 6.2; cr.rotation.y = (k * Math.PI) / 3; u.add(cr); }
+    u.scale.setScalar(0.8 + (i % 5) * 0.14); grp.add(u);
+  }
+  sc.add(grp);
+};

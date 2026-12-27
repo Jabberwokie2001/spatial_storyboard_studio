@@ -362,6 +362,7 @@ window._stepAgents = () => {
   if (!window._dronesOn) return;
   if (window._initFx) { window._initFx(sc); window._stepFx(cam); }
   if (window._initAtmosphere) { window._initAtmosphere(sc); window._stepAtmosphere(cam); }
+  if (window._spawnRichTrees) window._spawnRichTrees(sc, _th);
   for (const ag of window._agents) {
     if (ag.mech.role === 'building') continue;
     const m = ag.mech, pos = ag.obj.position;
@@ -459,10 +460,15 @@ addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && 
   mkW('Water+', () => { if (typeof _wat !== 'undefined') _wat.position.y += 0.8; });
   mkW('Water-', () => { if (typeof _wat !== 'undefined') _wat.position.y -= 0.8; });
   window._envLight = 'day';
-  function _applyLight(nm) { window._envLight = nm; const cfg = nm === 'dusk' ? [0xd97757, 0.55] : (nm === 'night' ? [0x070d1d, 0.25] : [0x9ec5e8, 0.95]); sc.background.setHex(cfg[0]); sc.fog.color.setHex(cfg[0]); dl.intensity = cfg[1]; }
+  function _applyLight(nm) { window._envLight = nm; const cfg = nm === 'dusk' ? [0xd97757, 0.55] : (nm === 'moon' ? [0x1e293b, 0.42] : (nm === 'night' ? [0x070d1d, 0.25] : [0x9ec5e8, 0.95])); sc.background.setHex(cfg[0]); sc.fog.color.setHex(cfg[0]); dl.intensity = cfg[1]; }
   mkW('Day', () => _applyLight('day'));
   mkW('Dusk', () => _applyLight('dusk'));
   mkW('Night', () => _applyLight('night'));
+  mkW('Moon', () => _applyLight('moon'));
+  mkW('Overcast', () => { window._weather = 'overcast'; });
+  mkW('Rain', () => { window._weather = 'rain'; });
+  mkW('Snow', () => { window._weather = 'snow'; });
+  mkW('Clear', () => { window._weather = 'clear'; });
   fetch('/api/environment').then(r => r.ok ? r.json() : null).then(ev => { if (!ev) return; if (typeof _wat !== 'undefined' && Number.isFinite(Number(ev.water_level))) _wat.position.y = Number(ev.water_level); if (ev.lighting) _applyLight(String(ev.lighting)); if (Number.isFinite(Number(ev.terrain_amplitude))) { _tAmp = Number(ev.terrain_amplitude); tSl.value = String(_tAmp); tSl.oninput(); } }).catch(() => {});
   mkW('Scale+', () => { if (window._selObj) { window._selObj.scale.multiplyScalar(1.2); updHud(); } });
   mkW('Scale-', () => { if (window._selObj) { window._selObj.scale.multiplyScalar(0.83); updHud(); } });
