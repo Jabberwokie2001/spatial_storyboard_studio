@@ -317,7 +317,7 @@ const kindOf=n=>n.kind||(n.img?'asset':'note');
 
 
 
-const linkedText=n=>(state.edges||[]).flatMap(([a,b])=>a===n.id?[b]:b===n.id?[a]:[]).map(id=>state.nodes.find(x=>x.id===id)).filter(x=>x&&x.st!=='rej'&&kindOf(x)!=='asset').map(x=>'['+kindOf(x)+'] '+x.t+': '+x.txt);
+const linkedText=n=>(state.edges||[]).filter(e=>Array.isArray(e)&&e.length>=2).flatMap(([a,b])=>a===n.id?[b]:b===n.id?[a]:[]).map(id=>state.nodes.find(x=>x.id===id)).filter(x=>x&&x.st!=='rej'&&kindOf(x)!=='asset').map(x=>'['+kindOf(x)+'] '+x.t+': '+x.txt);
 
 
 
@@ -382,7 +382,7 @@ state.nodes.push({id,x:Math.round(cx),y:Math.round(cy),t:title||(kind==='note'?'
 
 
 
-function drawWires(){wires.querySelectorAll('path').forEach(p=>p.remove());state.edges.forEach(([aId,bId])=>{const a=state.nodes.find(n=>n.id===aId),b=state.nodes.find(n=>n.id===bId);if(!a||!b)return;
+function drawWires(){wires.querySelectorAll('path').forEach(p=>p.remove());(state.edges||[]).filter(e=>Array.isArray(e)&&e.length>=2).forEach(([aId,bId])=>{const a=state.nodes.find(n=>n.id===aId),b=state.nodes.find(n=>n.id===bId);if(!a||!b)return;
 
 
 
