@@ -1,4 +1,4 @@
-import math, pathlib, sys
+import math, os, pathlib, sys
 import bpy
 from mathutils import Vector
 
@@ -14,11 +14,22 @@ ctr = (lo + hi) * 0.5
 rad = max(0.25, (hi - lo).length * 0.5)
 for o in meshes:
     o.location -= ctr
+# some Blender versions import bare vertex colours with no material, which renders plain white
+for o in meshes:
+    if not o.data.materials and o.data.color_attributes:
+        m = bpy.data.materials.new('vcol')
+        m.use_nodes = True
+        nt = m.node_tree
+        a = nt.nodes.new('ShaderNodeVertexColor')
+        a.layer_name = o.data.color_attributes[0].name
+        bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+        nt.links.new(a.outputs['Color'], bsdf.inputs['Base Color'])
+        o.data.materials.append(m)
 sc = bpy.context.scene
 sc.render.engine = 'BLENDER_EEVEE_NEXT' if 'BLENDER_EEVEE_NEXT' in bpy.types.RenderSettings.bl_rna.properties['engine'].enum_items.keys() else 'BLENDER_EEVEE'
 sc.render.resolution_x = 320
 sc.render.resolution_y = 320
-sc.render.film_transparent = False
+sc.render.film_transparent = True
 w = bpy.data.worlds.new('W')
 w.use_nodes = True
 bg = w.node_tree.nodes.get('Background')
@@ -38,6 +49,21 @@ cd.lens = 45
 cam = bpy.data.objects.new('Cam', cd)
 sc.collection.objects.link(cam)
 sc.camera = cam
+# paint templates are unlit so bake-8dir gets pure colour, not baked-in light. SPRITE_LIT=1 keeps the old lit look.
+if not os.environ.get('SPRITE_LIT'):
+    sc.view_settings.view_transform = 'Standard'
+    for m in bpy.data.materials:
+        nt = m.node_tree
+        bsdf = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None) if nt else None
+        out = next((n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'), None) if nt else None
+        if bsdf and out:
+            src = bsdf.inputs['Base Color']
+            em = nt.nodes.new('ShaderNodeEmission')
+            if src.is_linked:
+                nt.links.new(src.links[0].from_socket, em.inputs['Color'])
+            else:
+                em.inputs['Color'].default_value = src.default_value
+            nt.links.new(em.outputs[0], out.inputs['Surface'])
 dist = rad * 2.9
 for i in range(8):
     ang = math.radians(i * 45.0)

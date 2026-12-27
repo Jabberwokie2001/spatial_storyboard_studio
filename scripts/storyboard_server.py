@@ -693,7 +693,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _v_list = [_i_b.parent / f'{_v_base}_v{k}.png' for k in range(8)]
                     if not all(vp.is_file() for vp in _v_list):
                         from PIL import Image as _ImB8
-                        _st_im = _ImB8.open(_i_b).convert('RGB')
+                        _st_im = _ImB8.open(_i_b).convert('RGBA')
                         if _st_im.width >= _st_im.height * 6:
                             _fw = _st_im.width // 8
                             _td = OUT / 'circle3_scratch' / f'bake8_src_{sid}'
@@ -733,8 +733,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                             _tmp8 = OUT / 'circle3_scratch' / f'eevee8_{sid}'
                             if _bl8:
                                 _sp8.run([_bl8, '--background', '--python', str(APP_ROOT / 'scripts' / 'blender_8dir_render.py'), '--', str(_g8_abs), str(_tmp8), sid], check=True, capture_output=True, timeout=120)
-                                _frames = [_ImS8.open(_tmp8 / f'{sid}_v{k}.png').convert('RGB') for k in range(8)]
-                                _st = _ImS8.new('RGB', (320 * 8, 320))
+                                _frames = [_ImS8.open(_tmp8 / f'{sid}_v{k}.png').convert('RGBA') for k in range(8)]
+                                _st = _ImS8.new('RGBA', (320 * 8, 320))
                                 for k, _fr in enumerate(_frames):
                                     _st.paste(_fr, (k * 320, 0))
                                 _strip_rel = f'storyboard_exports/turntable8_{sid}.png'
