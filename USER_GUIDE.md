@@ -39,7 +39,7 @@ Spatial Storyboard Studio is an open-source local prototype connecting three vie
 
 ## 3D Extrusion, Refinement & Multi-View Baking
 - **Prep (`/api/image_prep`):** Cleans backgrounds and enhances contrast while keeping the original canvas framing and enforcing an `8%` minimum white border floor for downstream image-to-3D extraction.
-- **2D-to-3D mesh generation:** Run `trellis` (external image-to-3D via `TRELLIS_PYTHON` / `TRELLIS_SCRIPT` with optional `max_tris` decimation), `blender-freeform`, or `stencil-lock` to build `.glb` meshes.
+- **2D-to-3D mesh generation:** Run `trellis` (external image-to-3D via `TRELLIS_PYTHON` / `TRELLIS_SCRIPT` kept warm across batches by `scripts/trellis_batch.py --serve 300`, adapter contract in `scripts/trellis_stub_example.py`, optional `max_tris` decimation; static `.glb` outputs can also feed headless Blender for keyframe or armature animation export), `blender-freeform`, or `stencil-lock` to build `.glb` meshes.
 - **Texture & multi-view round-trip:** Run `uv-project` (`plane=top|side|front`) for single-plane projection, `sprite-8dir` to render 8 lit `320x320` headless Blender EEVEE views (`scripts/blender_8dir_render.py`), edit any view card in 2D, and run `bake-8dir` (`scripts/bake_8dir_to_glb.py`) to bake normal-weighted colors back onto the `.glb`.
 - **Per-card artifact folders:** Outputs under `out/cards/<stem>/` are tracked in `manifest.json` and inspected or pruned via `GET/POST /api/cards/manifest` (`X-Studio-Confirm: delete`).
 
