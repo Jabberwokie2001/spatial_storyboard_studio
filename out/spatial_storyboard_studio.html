@@ -1049,6 +1049,7 @@ sync();
   const clsB = document.createElement('button'); clsB.type = 'button'; clsB.textContent = 'x'; clsB.onclick = () => { box.style.display = 'none'; };
   const lst = document.createElement('div');
   btns.append(runB, clsB); hdr.append(ttl, btns); box.append(hdr, lst); document.body.appendChild(box);
+  window._jobBadgeMap = {};
   window._refreshQueuePanel = async (show) => {
     if (show) box.style.display = 'block';
     const r = await fetch('/api/queue'); if (!r.ok) return;
@@ -1075,7 +1076,7 @@ sync();
       for (const jb of pend) {
         const card = (state.nodes || []).find(x => String(x.id) === String(jb.node_id)) || jb.node || { id: jb.node_id, t: jb.node_id, txt: jb.notes || '', img: '' };
         const prevTxt = String(card.txt || '');
-        card.txt = '[Running ' + (jb.tool || 'auto') + '...]\n' + prevTxt;
+        window._jobBadgeMap[String(jb.node_id)] = { state: 'running', tool: jb.tool || 'auto', detail: '' };
         runB.textContent = 'Running #' + (jb.order || '?') + '...';
         if (typeof render === 'function') render();
         try {
@@ -1089,7 +1090,7 @@ sync();
           }
           await fetch('/api/queue/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: jb.id }) });
         } catch (err) {
-          card.txt = '[Queue error (' + (jb.tool || 'auto') + '): ' + String(err.message || err) + ']\n' + prevTxt;
+          window._jobBadgeMap[String(jb.node_id)] = { state: 'failed', tool: jb.tool || 'auto', detail: String(err.message || err) };
         }
         if (typeof save === 'function') save();
         if (typeof render === 'function') render();
