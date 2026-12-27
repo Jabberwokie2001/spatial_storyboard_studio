@@ -354,12 +354,14 @@ window._regAgent = (obj, it) => {
   if (mech.home_x === null) mech.home_x = obj.position.x;
   if (mech.home_z === null) mech.home_z = obj.position.z;
   const ag = { obj, raw: (it && typeof it === 'object') ? { ...it } : null, name: String((it && (it.name || it.t)) || 'unit'), mech, mode: 'patrol', hp: Math.max(1, Math.round(mech.hp)), lockT: 0, cdT: 0, respawn: 0, ang: window._agents.length * 1.1, vx: 0, vy: 0, vz: 0, yaw: Number((it && it.yaw) || 0), hoop: window._agents.length % hoops.length, obs: new Array(9).fill(0) };
+  if (window._attachPlume) window._attachPlume(obj, mech.plume);
   if (mech.role === 'building') ag.obj.position.y = _th(ag.obj.position.x, ag.obj.position.z);
   window._agents.push(ag);
 };
 window._stepAgents = () => {
   if (!window._dronesOn) return;
   if (window._initFx) { window._initFx(sc); window._stepFx(cam); }
+  if (window._initAtmosphere) { window._initAtmosphere(sc); window._stepAtmosphere(cam); }
   for (const ag of window._agents) {
     if (ag.mech.role === 'building') continue;
     const m = ag.mech, pos = ag.obj.position;

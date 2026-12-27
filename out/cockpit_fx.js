@@ -24,3 +24,49 @@ window._stepFx = function(cam) {
   for (const sp of window._fxSparks) { if (sp.life <= 0) continue; sp.life--; sp.m.position.x += sp.vx; sp.m.position.y += sp.vy; sp.m.position.z += sp.vz; if (sp.life <= 0) sp.m.visible = false; }
   for (const rg of window._fxRings) { if (rg.life <= 0) continue; rg.life--; rg.m.scale.setScalar(1 + (rg.maxL - rg.life) * 0.65); rg.m.lookAt(cam.position); if (rg.life <= 0) rg.m.visible = false; }
 };
+window._plumeGeo = null; window._plumeMats = {};
+window._attachPlume = function(obj, kind) {
+  if (!obj || !kind) return;
+  const k = String(kind).toLowerCase();
+  const col = k === 'cyan' ? 0x38bdf8 : (k === 'violet' ? 0xc084fc : (k === 'amber' ? 0xfb923c : 0));
+  if (!col) return;
+  if (!window._plumeGeo) { window._plumeGeo = new THREE.ConeGeometry(0.55, 2.8, 8); window._plumeGeo.rotateX(Math.PI / 2); }
+  if (!window._plumeMats[k]) window._plumeMats[k] = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+  const cn = new THREE.Mesh(window._plumeGeo, window._plumeMats[k]);
+  cn.position.set(0, 0, 2.4); obj.add(cn);
+};
+window._weather = 'clear'; window._atm = null;
+window._initAtmosphere = function(sc) {
+  if (window._atm) return;
+  const cGrp = new THREE.Group();
+  const cGeo = new THREE.PlaneGeometry(110, 56); cGeo.rotateX(Math.PI / 2);
+  const cMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false });
+  for (let i = 0; i < 18; i++) { const m = new THREE.Mesh(cGeo, cMat); m.position.set((i % 6 - 2.5) * 145, 115 + (i % 3) * 14, (Math.floor(i / 6) - 1) * 165); cGrp.add(m); }
+  const mMat = new THREE.MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false });
+  for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(cGeo, mMat); m.position.set((i % 5 - 2) * 130, 1.5, (Math.floor(i / 5) - 0.5) * 160); cGrp.add(m); }
+  sc.add(cGrp);
+  const pN = 420, pos = new Float32Array(pN * 3);
+  for (let i = 0; i < pN; i++) { pos[i * 3] = (Math.random() - 0.5) * 140; pos[i * 3 + 1] = Math.random() * 70; pos[i * 3 + 2] = (Math.random() - 0.5) * 140; }
+  const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.55, transparent: true, opacity: 0.72 })); pts.visible = false; sc.add(pts);
+  const glass = document.createElement('canvas'); glass.width = 320; glass.height = 180;
+  glass.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;opacity:0.45';
+  document.body.appendChild(glass);
+  const drops = Array.from({ length: 24 }, () => ({ x: Math.random() * 320, y: Math.random() * 180, r: 1.5 + Math.random() * 2.5, v: 0.4 + Math.random() * 1.1 }));
+  window._atm = { cGrp, pts, glass, ctx: glass.getContext('2d'), drops, cMat };
+};
+window._stepAtmosphere = function(cam, mode) {
+  const a = window._atm; if (!a) return;
+  const w = mode || window._weather || 'clear';
+  a.cGrp.children.forEach((c, i) => { c.position.x += (i < 18 ? 0.09 : 0.03); if (c.position.x > 460) c.position.x = -460; });
+  a.cMat.opacity = w === 'overcast' ? 0.44 : (w === 'rain' || w === 'snow' ? 0.36 : 0.2);
+  const precip = w === 'rain' || w === 'snow'; a.pts.visible = precip;
+  if (precip) {
+    a.pts.position.set(cam.position.x, Math.max(0, cam.position.y - 25), cam.position.z);
+    const arr = a.pts.geometry.attributes.position.array, fall = w === 'rain' ? 1.45 : 0.22;
+    for (let i = 1; i < arr.length; i += 3) { arr[i] -= fall; if (arr[i] < 0) arr[i] = 70; }
+    a.pts.geometry.attributes.position.needsUpdate = true;
+  }
+  a.ctx.clearRect(0, 0, 320, 180);
+  if (precip) { a.ctx.fillStyle = w === 'snow' ? 'rgba(241,245,249,0.55)' : 'rgba(186,230,253,0.45)'; for (const d of a.drops) { d.y = (d.y + d.v * (w === 'snow' ? 0.4 : 1.3)) % 180; a.ctx.beginPath(); a.ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); a.ctx.fill(); } }
+};
