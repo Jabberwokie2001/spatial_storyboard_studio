@@ -477,8 +477,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             linked = str(body.get('linked', ''))[:1200]
             world = f' | Linked rules/story to respect: {linked}' if linked else ''
             title_s = str(nd.get('t', '')).strip()
-            import re as _re_cln
-            notes_s = _re_cln.sub(r'(?im)^(?:\[Running [^\]]*\]|\[Queue error[^\]]*\]|Tight crop \+ contrast \([^)]*\))\s*$', '', str(nd.get('txt', ''))).strip()
+            notes_s = str(nd.get('txt', '')).strip()
             blob = (title_s + ' ' + notes_s).lower()
             sid = 'step_' + str(int(time.time() * 1000) % 1000000)
             img_rel, extra = '', ''
