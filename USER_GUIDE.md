@@ -3,7 +3,7 @@
 Spatial Storyboard Studio is an open-source local prototype connecting three views over the same assets and placements:
 
 1. **Storyboard Canvas** (`out/spatial_storyboard_studio.html`) — gather images, slice 4x2 contact sheets, clean backgrounds, iterate cards, and approve winners.
-2. **Sector Diorama** (`out/sky_mmo_iso_diorama.html`) — paint sparse terrain overrides (`stone`, `grate`, `moss`, `water`) on the central 48x48 editable patch (200m tiles inside a 10,000x10,000 procedural coordinate frame), place objects, and publish to `/api/placements`.
+2. **Sector Diorama** (`out/sky_mmo_iso_diorama.html`) — paint sparse terrain overrides (`stone`, `grate`, `moss`, `water`) on the single `100x100` Diorama coordinate grid, place objects, and publish to `/api/placements`.
 3. **Three.js Cockpit** (`out/simmra_fighter_cockpit.html`) — fly through placed models and slalom hoops with native `THREE.GLTFLoader`, `?sector=` filtering, and proximity `zone()` rule checks.
 
 ## What Works Out of the Box vs. Optional Extras
@@ -12,7 +12,7 @@ Spatial Storyboard Studio is an open-source local prototype connecting three vie
 | --- | --- | --- |
 | Card canvas, drag/collapse top & bottom bars, `Layer: draft / final / overlay` | Yes | None |
 | Border-median white-background `Prep` (`/api/image_prep`) | Yes | `pillow`, `numpy` (in `requirements.txt`) |
-| 48x48 Diorama tile editing, `localStorage` persistence, `/api/placements` publish | Yes | None |
+| 100x100 Diorama tile editing, `localStorage` persistence, `/api/placements` publish | Yes | None |
 | Three.js cockpit flight with bundled `flyer_out/FLY_tech_*.glb` meshes | Yes | None (`three.min.js` and `GLTFLoader.js` are bundled) |
 | Headless `Spawn` 8-packs and `blender-freeform` mesh scripts | No | Local Blender install (`BLENDER_EXE`) |
 | Local card synthesis and 2D vision briefs | No | Local Ollama server and models |
@@ -36,3 +36,14 @@ Spatial Storyboard Studio is an open-source local prototype connecting three vie
 - This is a local-first experimental workbench bound to `127.0.0.1:8091`, not a hosted multi-user app.
 - Shared entity normalization lives in `scripts/scene_schema.py` (`SCENE_VERSION = 1`), while `out/sky_mmo_cockpit.html` remains in the repo as a legacy prototype alongside the native Three.js cockpit.
 - Run `python -m pytest tests/test_studio_invariants.py -q` after edits to confirm schema, palette, and ledger invariants remain green.
+
+## 3D Extrusion, Refinement & Multi-View Baking
+- **Prep (`/api/image_prep`):** Cleans backgrounds and enhances contrast while keeping the original canvas framing and enforcing an `8%` minimum white border floor for downstream image-to-3D extraction.
+- **2D-to-3D mesh generation:** Run `trellis` (external image-to-3D via `TRELLIS_PYTHON` / `TRELLIS_SCRIPT` with optional `max_tris` decimation), `blender-freeform`, or `stencil-lock` to build `.glb` meshes.
+- **Texture & multi-view round-trip:** Run `uv-project` (`plane=top|side|front`) for single-plane projection, `sprite-8dir` to render 8 lit `320x320` headless Blender EEVEE views (`scripts/blender_8dir_render.py`), edit any view card in 2D, and run `bake-8dir` (`scripts/bake_8dir_to_glb.py`) to bake normal-weighted colors back onto the `.glb`.
+- **Per-card artifact folders:** Outputs under `out/cards/<stem>/` are tracked in `manifest.json` and inspected or pruned via `GET/POST /api/cards/manifest` (`X-Studio-Confirm: delete`).
+
+## Declarative Mechanics Cards & Cockpit Controls
+- **Per-card rule fields (data-only, no code execution on promotion):** Link a plain `key=value` rules card to any visual card before clicking **Approve** and **Promote to Diorama**: `role=building|craft`, `domain=air|ground|water|amphibious`, `max_slope`, `speed`, `patrol=hoops|orbit`, `home_x`, `home_z`, `zone_r`, `min_alt`, `max_alt`, `group`, `react_group`, `react=flee|chase|avoid`, `react_r`, `idle_sep`, `chase_sep`, and `leash_r`.
+- **Independent copies:** Each dropped copy of a promoted card tracks its own position, velocity, `mode` (`patrol`, `chase`, `flee`, `avoid`), and observation vector (`obs`), spreading out by `idle_sep`, grouping to `chase_sep` during pursuit, and returning home past `leash_r`.
+- **Cockpit overlays:** Press `P` for the world/asset editor (`Water+/-`, `Day/Dusk/Night`, terrain height slider, `+Tree`, `Scale+/-`, `Up+/Dn-`, `Save` to `POST /api/placements`), `D` to pause/resume autonomous units, `M` for live `FPS`, frame `ms`, draw calls, triangles, geometries/textures, and agent count, or click any object in the viewport to inspect its live `mode` and parsed rules.
