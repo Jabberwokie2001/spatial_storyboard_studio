@@ -578,6 +578,23 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _warn = ' [note: add color ignored by uv-project]' if 'add color' in blob else ''
                     _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Asset') + f' [uv:{_plane}]', 'img': _prev_rel, 'txt': f'UV {_plane} -> {_out_rel}{_warn}', 'st': ''}
                     return self._json(200, {'ok': True, 'next_node': _nxt})
+                if _req_tool == 'bake-8dir':
+                    from bake_8dir_to_glb import bake_8views_to_glb as _bk8
+                    _gm_b = _re_card.search(r'([A-Za-z0-9_./-]+\.glb)', notes_s + ' ' + str(body.get('linked', '')))
+                    _g_b = resolve_out_file(OUT, _pm.group(1) if _pm else (_gm_b.group(1) if _gm_b else ''))
+                    _i_b = resolve_out_file(OUT, _img_arg) if _img_arg else None
+                    if not _g_b or not _i_b:
+                        return self._json(422, {'ok': False, 'error': 'bake_8dir_requires_glb_and_view'})
+                    _v_base = _re_card.sub(r'_v[0-7]\.png$', '', _i_b.name)
+                    _v_list = [_i_b.parent / f'{_v_base}_v{k}.png' for k in range(8)]
+                    if not all(vp.is_file() for vp in _v_list):
+                        return self._json(422, {'ok': False, 'error': 'bake_8dir_requires_8_views'})
+                    _cs_b = _card_stem(title_s or _g_b.stem)
+                    _out_b = f'cards/{_cs_b}/{sid}_baked8.glb'
+                    _bk8(_g_b, _v_list, OUT / _out_b)
+                    _record_card_artifact(_cs_b, _out_b, 'bake-8dir')
+                    _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Asset') + ' [baked8]', 'img': _img_arg, 'txt': f'Baked 8-view -> {_out_b}', 'st': ''}
+                    return self._json(200, {'ok': True, 'next_node': _nxt})
                 if _req_tool == 'sprite-8dir':
                     from iterative_mesh_step import bake_8dir_strip as _b8, build_iterative_step as _bis8
                     _gm8 = _re_card.search(r'([A-Za-z0-9_./-]+\.glb)', notes_s + ' ' + str(body.get('linked', '')))

@@ -340,14 +340,17 @@ addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && 
 window._agents = []; window._dronesOn = true; window._selAgent = null;
 function _parseMech(it) {
   const txt = [it && it.t, it && it.name, it && it.txt].concat((it && it.rules) || []).join(' ');
-  const m = { role: 'craft', domain: 'air', max_slope: 0.45, speed: 0.35 };
-  txt.replace(/\b(role|domain|medium)\s*[=:]\s*(building|stationary|craft|mobile|air|ground|water|amphibious)\b/gi, (_, k, v) => { const lv = v.toLowerCase(); if (k.toLowerCase() === 'role') m.role = (lv === 'building' || lv === 'stationary') ? 'building' : 'craft'; else m.domain = lv; });
-  txt.replace(/\b(max_slope|speed)\s*[=:]\s*([\d.]+)/gi, (_, k, v) => { m[k.toLowerCase()] = Math.max(0.02, Number(v) || 0.35); });
-  return m;
+  const m = { role: 'craft', domain: 'air', max_slope: 0.45, speed: 0.35, patrol: 'hoops', home_x: null, home_z: null, zone_r: 75, min_alt: 10, max_alt: 45, group: 'default', react_group: '', react: '', react_r: 55, idle_sep: 22, chase_sep: 8, leash_r: 160 };
+  txt.replace(/\b(role|domain|medium|patrol|react)\s*[=:]\s*([A-Za-z_]+)/gi, (_, k, v) => { const lk = k.toLowerCase(), lv = v.toLowerCase(); if (lk === 'role') m.role = (lv === 'building' || lv === 'stationary') ? 'building' : 'craft'; else if (lk === 'domain' || lk === 'medium') m.domain = lv; else m[lk] = lv; });
+  txt.replace(/\b(group|react_group)\s*[=:]\s*([A-Za-z0-9_-]+)/gi, (_, k, v) => { m[k.toLowerCase()] = v.toLowerCase(); });
+  txt.replace(/\b(max_slope|speed|home_x|home_z|zone_r|min_alt|max_alt|react_r|idle_sep|chase_sep|leash_r)\s*[=:]\s*(-?[\d.]+)/gi, (_, k, v) => { const n = Number(v); if (Number.isFinite(n)) m[k.toLowerCase()] = n; });
+  m.speed = Math.max(0.02, m.speed); return m;
 }
 window._regAgent = (obj, it) => {
   const mech = _parseMech(it);
-  const ag = { obj, name: String((it && (it.name || it.t)) || 'unit'), mech, vx: 0, vy: 0, vz: 0, yaw: Number((it && it.yaw) || 0), hoop: window._agents.length % hoops.length, obs: [0,0,0,0,0,0,0] };
+  if (mech.home_x === null) mech.home_x = obj.position.x;
+  if (mech.home_z === null) mech.home_z = obj.position.z;
+  const ag = { obj, name: String((it && (it.name || it.t)) || 'unit'), mech, mode: 'patrol', ang: window._agents.length * 1.1, vx: 0, vy: 0, vz: 0, yaw: Number((it && it.yaw) || 0), hoop: window._agents.length % hoops.length, obs: new Array(9).fill(0) };
   if (mech.role === 'building') ag.obj.position.y = _th(ag.obj.position.x, ag.obj.position.z);
   window._agents.push(ag);
 };
@@ -355,21 +358,36 @@ window._stepAgents = () => {
   if (!window._dronesOn) return;
   for (const ag of window._agents) {
     if (ag.mech.role === 'building') continue;
-    const tgt = hoops[ag.hoop].m.position, pos = ag.obj.position;
-    const dx = tgt.x - pos.x, dy = tgt.y - pos.y, dz = tgt.z - pos.z;
+    const m = ag.mech, pos = ag.obj.position;
+    let tx = hoops[ag.hoop].m.position.x, ty = hoops[ag.hoop].m.position.y, tz = hoops[ag.hoop].m.position.z;
+    if (m.patrol === 'orbit') { ag.ang += m.speed / Math.max(20, m.zone_r); tx = m.home_x + Math.cos(ag.ang) * m.zone_r; tz = m.home_z + Math.sin(ag.ang) * m.zone_r; ty = (m.min_alt + m.max_alt) * 0.5; }
+    let near = null, nearD = 1e9, sx = 0, sz = 0;
+    for (const o of window._agents) {
+      if (o === ag) continue;
+      const odx = pos.x - o.obj.position.x, odz = pos.z - o.obj.position.z, od = Math.hypot(odx, odz);
+      if (o.mech.group === m.group) { const sep = ag.mode === 'chase' ? m.chase_sep : m.idle_sep; if (od > 0.01 && od < sep) { sx += (odx / od) * 18; sz += (odz / od) * 18; } }
+      if (m.react_group && o.mech.group === m.react_group && od < nearD) { near = o; nearD = od; }
+    }
+    const homeD = Math.hypot(pos.x - m.home_x, pos.z - m.home_z);
+    if (near && nearD <= m.react_r && homeD <= m.leash_r && m.react) {
+      ag.mode = m.react;
+      if (m.react === 'chase') { tx = near.obj.position.x; ty = near.obj.position.y; tz = near.obj.position.z; }
+      else if (m.react === 'flee' || m.react === 'avoid') { tx = pos.x + (pos.x - near.obj.position.x) * 2; tz = pos.z + (pos.z - near.obj.position.z) * 2; }
+    } else { ag.mode = 'patrol'; if (homeD > m.leash_r) { tx = m.home_x; tz = m.home_z; } }
+    const dx = (tx + sx) - pos.x, dy = ty - pos.y, dz = (tz + sz) - pos.z;
     const desired = Math.atan2(-dx, -dz);
     let diff = desired - ag.yaw; while (diff > Math.PI) diff -= 2 * Math.PI; while (diff < -Math.PI) diff += 2 * Math.PI;
-    ag.yaw += Math.max(-0.04, Math.min(0.04, diff * 0.08));
-    const nx = pos.x - Math.sin(ag.yaw) * ag.mech.speed, nz = pos.z - Math.cos(ag.yaw) * ag.mech.speed;
-    const curH = _th(pos.x, pos.z), nxtH = _th(nx, nz), slope = Math.abs(nxtH - curH) / Math.max(0.1, ag.mech.speed);
-    if (ag.mech.domain === 'ground' && (nxtH < -0.4 || slope > ag.mech.max_slope)) { ag.yaw += 0.35; continue; }
-    if (ag.mech.domain === 'water' && nxtH > -0.6) { ag.yaw += 0.35; continue; }
+    ag.yaw += Math.max(-0.045, Math.min(0.045, diff * 0.08));
+    const nx = pos.x - Math.sin(ag.yaw) * m.speed, nz = pos.z - Math.cos(ag.yaw) * m.speed;
+    const curH = _th(pos.x, pos.z), nxtH = _th(nx, nz), slope = Math.abs(nxtH - curH) / Math.max(0.1, m.speed);
+    if (m.domain === 'ground' && (nxtH < -0.4 || slope > m.max_slope)) { ag.yaw += 0.35; continue; }
+    if (m.domain === 'water' && nxtH > -0.6) { ag.yaw += 0.35; continue; }
     ag.vx = nx - pos.x; ag.vz = nz - pos.z; pos.x = nx; pos.z = nz;
-    if (ag.mech.domain === 'air') { const ty = Math.max(curH + 8, tgt.y); ag.vy = (ty - pos.y) * 0.03; pos.y += ag.vy; }
-    else if (ag.mech.domain === 'water') { ag.vy = 0; pos.y = -0.3; }
+    if (m.domain === 'air') { const ct = Math.max(curH + m.min_alt, Math.min(curH + m.max_alt, ty)); ag.vy = (ct - pos.y) * 0.03; pos.y += ag.vy; }
+    else if (m.domain === 'water') { ag.vy = 0; pos.y = -0.3; }
     else { ag.vy = nxtH - pos.y; pos.y = nxtH; }
-    ag.obj.rotation.y = ag.yaw; ag.obs = [dx, dy, dz, ag.vx, ag.vy, ag.vz, ag.yaw];
-    if (Math.hypot(dx, dz) < 18) ag.hoop = (ag.hoop + 1) % hoops.length;
+    ag.obj.rotation.y = ag.yaw; ag.obs = [dx, dy, dz, ag.vx, ag.vy, ag.vz, ag.yaw, near ? nearD : -1, ag.mode === 'chase' ? 1 : 0];
+    if (ag.mode === 'patrol' && m.patrol === 'hoops' && Math.hypot(dx, dz) < 18) ag.hoop = (ag.hoop + 1) % hoops.length;
   }
 };
 addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'd') window._dronesOn = !window._dronesOn; });
