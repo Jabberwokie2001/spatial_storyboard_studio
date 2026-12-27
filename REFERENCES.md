@@ -7,6 +7,10 @@
 - **SciPy** (`scipy==1.18.1`): Scientific and spatial support utilities.
 - **Blender** (`bpy` / `bmesh`): Headless procedural asset generation (`flyer_forge.py`, `npc_forge.py`) and AST-validated freeform script execution.
 
+- **Three.js & GLTFLoader** (MIT, bundled under `out/assets/vendor/`): WebGL scene rendering, instanced foliage, and glTF/GLB loading in `out/simmra_fighter_cockpit.html`.
+- **Microsoft TRELLIS** (optional external installation invoked via `TRELLIS_PYTHON` / `TRELLIS_SCRIPT`; not bundled in this repository): single-image-to-3D `.glb` generation; verify the license terms of any externally installed repository or model weights before redistribution.
+- **Open3D** (MIT, optional external dependency in the TRELLIS environment): quadric mesh decimation (`max_tris`).
+
 ## Academic, Technical & Design References
 - **Konstantinos Georgiou, Maofeng Tang, and Hairong Qi** (ECCV 2026, `arXiv:2606.31201`) — *ExPLoRe: Expert Patch-Level Loss Routing for Multi-Objective Masked Image Modeling* (https://arxiv.org, `aicip/ExPLoRe`): Soft-MoE dispatch weights repurposed as learned per-patch loss coefficients via loss-coupling.
 - **Maofeng Tang, Andrei Cozma, Konstantinos Georgiou, and Hairong Qi** (NeurIPS 2023) — *Cross-Scale MAE: A Tale of Multi-Scale Exploitation in Remote Sensing* (https://openreview.net, `aicip/Cross-Scale-MAE`): multi-scale augmentation and cross-scale consistency constraints for self-supervised vision pretraining.
