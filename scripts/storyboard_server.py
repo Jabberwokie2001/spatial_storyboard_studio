@@ -670,6 +670,21 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _v_base = _re_card.sub(r'_v[0-7]\.png$', '', _i_b.name)
                     _v_list = [_i_b.parent / f'{_v_base}_v{k}.png' for k in range(8)]
                     if not all(vp.is_file() for vp in _v_list):
+                        from PIL import Image as _ImB8
+                        _st_im = _ImB8.open(_i_b).convert('RGB')
+                        if _st_im.width >= _st_im.height * 6:
+                            _fw = _st_im.width // 8
+                            _td = OUT / 'circle3_scratch' / f'bake8_src_{sid}'
+                            _td.mkdir(parents=True, exist_ok=True)
+                            _v_list = []
+                            for k in range(8):
+                                _vp = _td / f'v{k}.png'
+                                _st_im.crop((k * _fw, 0, (k + 1) * _fw, _st_im.height)).save(_vp)
+                                _v_list.append(_vp)
+                        else:
+                            _edirs = sorted((OUT / 'circle3_scratch').glob('eevee8_*'), key=lambda d: d.stat().st_mtime, reverse=True)
+                            _v_list = sorted(_edirs[0].glob('*_v[0-7].png'))[:8] if _edirs else []
+                    if len(_v_list) != 8 or not all(vp.is_file() for vp in _v_list):
                         return self._json(422, {'ok': False, 'error': 'bake_8dir_requires_8_views'})
                     _cs_b = _card_stem(title_s or _g_b.stem)
                     _out_b = f'cards/{_cs_b}/{sid}_baked8.glb'

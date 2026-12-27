@@ -147,6 +147,7 @@ fetch("/api/placements").then(r => r.ok ? r.json() : []).then(d => {
 
         g.scene.scale.setScalar(scVal);
 
+        g.scene.traverse(ch => { if (ch.isMesh && ch.geometry && ch.geometry.attributes && ch.geometry.attributes.color) { const ms = Array.isArray(ch.material) ? ch.material : [ch.material]; ms.forEach(mt => { if (mt) { mt.vertexColors = true; mt.needsUpdate = true; } }); } });
         placeGrp.add(g.scene); if (window._regAgent) window._regAgent(g.scene, it);
 
       }, undefined, () => {});
