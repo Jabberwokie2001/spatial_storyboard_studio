@@ -1104,6 +1104,11 @@ sync();
   qTog.style.cssText = 'position:fixed;right:64px;bottom:12px;z-index:99;font-size:11px;padding:4px 8px;background:#0f172a;color:#22c55e;border:1px solid #22c55e;border-radius:4px;cursor:pointer';
   qTog.onclick = () => { const show = box.style.display === 'none'; box.style.display = show ? 'block' : 'none'; if (show) window._refreshQueuePanel(true); };
   document.body.appendChild(qTog);
+  if (typeof state !== 'undefined' && Array.isArray(state.nodes)) {
+    let cleaned = false;
+    state.nodes.forEach(nd => { const s = String(nd.txt || ''); const c = s.replace(/^(?:\[Running [^\]]*\]\s*\r?\n?)+/g, ''); if (c !== s) { nd.txt = c; cleaned = true; } });
+    if (cleaned) { if (typeof save === 'function') save(); if (typeof render === 'function') render(); }
+  }
   window._refreshQueuePanel(false);
 })();
 </script></body></html>
