@@ -1062,9 +1062,41 @@ sync();
   runB.onclick = async () => {
     runB.disabled = true; runB.textContent = 'Running...';
     try {
-      const r = await fetch('/api/queue/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ max_jobs: 16 }) });
+      const sr0 = await fetch('/api/state');
+      if (sr0.ok && typeof state !== 'undefined') {
+        const sd0 = await sr0.json(); const pk0 = sd0.active || 'default';
+        const srvN = (sd0.projects && sd0.projects[pk0] && sd0.projects[pk0].nodes) || [];
+        const seen = new Set((state.nodes || []).map(x => String(x.id)));
+        srvN.forEach(sn => { if (sn && sn.id && !seen.has(String(sn.id))) { state.nodes.push(sn); seen.add(String(sn.id)); } });
+      }
+      const qr = await fetch('/api/queue');
+      const qd = qr.ok ? await qr.json() : { items: [] };
+      const pend = ((qd && qd.items) || []).filter(j => (j.status || 'pending') === 'pending');
+      for (const jb of pend) {
+        const card = (state.nodes || []).find(x => String(x.id) === String(jb.node_id)) || jb.node || { id: jb.node_id, t: jb.node_id, txt: jb.notes || '', img: '' };
+        const prevTxt = String(card.txt || '');
+        card.txt = '[Running ' + (jb.tool || 'auto') + '...]\n' + prevTxt;
+        if (typeof render === 'function') render();
+        try {
+          const res = await fetch('/api/agent_step', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ node: { id: card.id, t: card.t, txt: prevTxt, img: card.img, x: card.x, y: card.y }, tool: jb.tool || 'auto', linked: jb.linked || '' }) });
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok || !body.ok) throw new Error('HTTP ' + res.status + (body.error ? ': ' + body.error : ''));
+          card.txt = prevTxt;
+          if (body.next_node) {
+            state.nodes.push(body.next_node);
+            if (Array.isArray(state.edges)) state.edges.push({ a: card.id, b: body.next_node.id });
+          }
+          await fetch('/api/queue/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: jb.id }) });
+        } catch (err) {
+          card.txt = '[Queue error (' + (jb.tool || 'auto') + '): ' + String(err.message || err) + ']\n' + prevTxt;
+        }
+        if (typeof save === 'function') save();
+        if (typeof render === 'function') render();
+        await window._refreshQueuePanel(true);
+      }
+      if (typeof save === 'function') save();
+      if (typeof render === 'function') render();
       await window._refreshQueuePanel(true);
-      if (r.ok) { const sr = await fetch('/api/state'); if (sr.ok) { const sd = await sr.json(); const pk = sd.active || 'default'; if (sd.projects && sd.projects[pk] && typeof state !== 'undefined') { state.nodes = sd.projects[pk].nodes || state.nodes; if (typeof render === 'function') render(); } } }
     } finally { runB.disabled = false; runB.textContent = 'Run Queue'; }
   };
   window._refreshQueuePanel(false);
