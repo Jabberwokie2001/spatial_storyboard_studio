@@ -454,9 +454,12 @@ addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && 
   function mkW(lbl, fn) { const b = document.createElement('button'); b.type = 'button'; b.textContent = lbl; b.style.fontSize = '10px'; b.onclick = fn; wBar.appendChild(b); }
   mkW('Water+', () => { if (typeof _wat !== 'undefined') _wat.position.y += 0.8; });
   mkW('Water-', () => { if (typeof _wat !== 'undefined') _wat.position.y -= 0.8; });
-  mkW('Day', () => { sc.background.setHex(0x9ec5e8); sc.fog.color.setHex(0x9ec5e8); dl.intensity = 0.95; });
-  mkW('Dusk', () => { sc.background.setHex(0xd97757); sc.fog.color.setHex(0xd97757); dl.intensity = 0.55; });
-  mkW('Night', () => { sc.background.setHex(0x070d1d); sc.fog.color.setHex(0x070d1d); dl.intensity = 0.25; });
+  window._envLight = 'day';
+  function _applyLight(nm) { window._envLight = nm; const cfg = nm === 'dusk' ? [0xd97757, 0.55] : (nm === 'night' ? [0x070d1d, 0.25] : [0x9ec5e8, 0.95]); sc.background.setHex(cfg[0]); sc.fog.color.setHex(cfg[0]); dl.intensity = cfg[1]; }
+  mkW('Day', () => _applyLight('day'));
+  mkW('Dusk', () => _applyLight('dusk'));
+  mkW('Night', () => _applyLight('night'));
+  fetch('/api/environment').then(r => r.ok ? r.json() : null).then(ev => { if (!ev) return; if (typeof _wat !== 'undefined' && Number.isFinite(Number(ev.water_level))) _wat.position.y = Number(ev.water_level); if (ev.lighting) _applyLight(String(ev.lighting)); if (Number.isFinite(Number(ev.terrain_amplitude))) { _tAmp = Number(ev.terrain_amplitude); tSl.value = String(_tAmp); tSl.oninput(); } }).catch(() => {});
   mkW('Scale+', () => { if (window._selObj) { window._selObj.scale.multiplyScalar(1.2); updHud(); } });
   mkW('Scale-', () => { if (window._selObj) { window._selObj.scale.multiplyScalar(0.83); updHud(); } });
   mkW('Up+', () => { if (window._selObj) { window._selObj.position.y += 2; updHud(); } });
@@ -472,7 +475,7 @@ addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && 
   tSl.oninput = () => { _tAmp = Number(tSl.value); for (let i = 0; i < _pos.count; i++) { const vx = _pos.getX(i), vz = _pos.getZ(i); _pos.setY(i, Math.abs(vx) < 38 ? Math.min(-2, _th(vx, vz)) : _th(vx, vz)); } _pos.needsUpdate = true; _tGeo.computeVertexNormals(); };
   wBar.appendChild(tSl);
   mkW('+Tree', () => { if (_trM.count >= 260) return; const tx = px - Math.sin(yaw) * 28, tz = pz - Math.cos(yaw) * 28, ty = _th(tx, tz); _dum.position.set(tx, ty + 2.5, tz); _dum.scale.setScalar(1); _dum.updateMatrix(); _trM.setMatrixAt(_trM.count, _dum.matrix); _dum.position.set(tx, ty + 7.5, tz); _dum.updateMatrix(); _cnM.setMatrixAt(_cnM.count, _dum.matrix); _trM.count++; _cnM.count++; _trM.instanceMatrix.needsUpdate = true; _cnM.instanceMatrix.needsUpdate = true; });
-  mkW('Save', async () => { const items = (window._agents || []).map((a, i) => ({ ...(a.raw || {}), id: (a.raw && a.raw.id) ? a.raw.id : ('ck_' + i), name: a.name, x: +(a.obj.position.x / 0.25).toFixed(3), y: +(a.obj.position.y / 0.08).toFixed(3), z: +(a.obj.position.z / 0.25).toFixed(3), yaw: +a.yaw.toFixed(4), scale: +a.obj.scale.x.toFixed(4) })); await fetch('/api/placements', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) }); const st = document.getElementById('stat'); if (st) st.textContent = 'SAVED_' + items.length; });
+  mkW('Save', async () => { const items = (window._agents || []).map((a, i) => ({ ...(a.raw || {}), id: (a.raw && a.raw.id) ? a.raw.id : ('ck_' + i), name: a.name, x: +(a.obj.position.x / 0.25).toFixed(3), y: +(a.obj.position.y / 0.08).toFixed(3), z: +(a.obj.position.z / 0.25).toFixed(3), yaw: +a.yaw.toFixed(4), scale: +a.obj.scale.x.toFixed(4) })); await fetch('/api/placements', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) }); await fetch('/api/environment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ water_level: typeof _wat !== 'undefined' ? +_wat.position.y.toFixed(2) : -0.6, lighting: window._envLight || 'day', terrain_amplitude: typeof _tAmp !== 'undefined' ? +_tAmp.toFixed(2) : 1.0 }) }); const st = document.getElementById('stat'); if (st) st.textContent = 'SAVED_' + items.length; });
   if (typeof _drw !== 'undefined') _drw.appendChild(wBar);
 })();
 </script></body></html>

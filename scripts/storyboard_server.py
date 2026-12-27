@@ -185,6 +185,10 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
         if u.path == '/api/state':
             proj = urllib.parse.parse_qs(u.query).get('project', ['sky_mmo'])[0]
             return self._json(200, {'project': proj, 'state': load_db().get('projects', {}).get(proj)})
+        if u.path == '/api/environment':
+            _ef = STUDIO_ROOT / 'ledgers' / 'sky_mmo_environment.json'
+            _def_env = {'water_level': -0.6, 'lighting': 'day', 'terrain_amplitude': 1.0}
+            return self._json(200, json.loads(_ef.read_text(encoding='utf-8')) if _ef.exists() else _def_env)
         if u.path == '/api/placements':
             f = STUDIO_ROOT / 'ledgers' / 'sky_mmo_scene_placements.json'
             return self._json(200, {'items': json.loads(f.read_text(encoding='utf-8')) if f.exists() else None})
@@ -261,8 +265,34 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             import studio_job_queue as _jq
             _qp = STUDIO_ROOT / 'ledgers' / 'studio_job_queue.json'
             _lim = max(1, min(16, int(body.get('max_jobs', 16))))
-            _done = _jq.drain_queue(lambda jb: {'dispatched': True, 'tool': jb.get('tool', 'auto'), 'node_id': jb.get('node_id', '')}, path=_qp, max_jobs=_lim)
+            def _exec_job(jb):
+                import urllib.request as _urq
+                _sf_q = STUDIO_ROOT / 'ledgers' / 'storyboard_state.json'
+                _db_q = json.loads(_sf_q.read_text(encoding='utf-8')) if _sf_q.exists() else {'active': 'default', 'projects': {'default': {'nodes': [], 'edges': []}}}
+                _pk_q = str(_db_q.get('active') or 'default')
+                _nds_q = _db_q.setdefault('projects', {}).setdefault(_pk_q, {'nodes': [], 'edges': []}).setdefault('nodes', [])
+                _nid_q = str(jb.get('node_id') or '')
+                _nd_q = next((x for x in _nds_q if str(x.get('id')) == _nid_q), jb.get('node') if isinstance(jb.get('node'), dict) else {'id': _nid_q, 't': str(jb.get('title') or _nid_q), 'txt': str(jb.get('txt') or ''), 'img': str(jb.get('img') or '')})
+                _pl_q = json.dumps({'node': _nd_q, 'tool': str(jb.get('tool') or 'auto'), 'linked': str(jb.get('linked') or '')}).encode('utf-8')
+                _port_q = self.server.server_address[1]
+                _rq_q = _urq.Request(f'http://127.0.0.1:{_port_q}/api/agent_step', data=_pl_q, headers={'Content-Type': 'application/json', 'Host': f'127.0.0.1:{_port_q}', 'X-Studio-Token': self.headers.get('X-Studio-Token', '')}, method='POST')
+                with _urq.urlopen(_rq_q, timeout=180) as _resp_q:
+                    _res_q = json.loads(_resp_q.read().decode('utf-8'))
+                if isinstance(_res_q.get('next_node'), dict):
+                    _nds_q.append(_res_q['next_node'])
+                    _sf_q.write_text(json.dumps(_db_q, indent=2), encoding='utf-8')
+                return {'dispatched': True, 'ok': bool(_res_q.get('ok')), 'tool': str(jb.get('tool') or 'auto'), 'node_id': _nid_q}
+            _done = _jq.drain_queue(_exec_job, path=_qp, max_jobs=_lim)
             return self._json(200, {'ok': True, 'ran': len(_done), 'items': _done})
+        if self.path == '/api/environment':
+            _lt = str(body.get('lighting') or 'day').lower()
+            if _lt not in ('day', 'dusk', 'night'):
+                _lt = 'day'
+            _env_obj = {'water_level': max(-20.0, min(40.0, float(body.get('water_level', -0.6)))), 'lighting': _lt, 'terrain_amplitude': max(0.3, min(2.2, float(body.get('terrain_amplitude', 1.0))))}
+            _ef = STUDIO_ROOT / 'ledgers' / 'sky_mmo_environment.json'
+            _ef.parent.mkdir(parents=True, exist_ok=True)
+            _ef.write_text(json.dumps(_env_obj, indent=2) + '\n', encoding='utf-8')
+            return self._json(200, {'ok': True, **_env_obj})
         if self.path == '/api/notes/spatial':
             _sref = body.get('spatial_ref') if isinstance(body.get('spatial_ref'), dict) else {}
             _ntxt = str(body.get('text') or '').strip()[:600]
