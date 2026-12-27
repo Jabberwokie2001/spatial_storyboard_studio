@@ -283,6 +283,11 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 })
             out_p = STUDIO_ROOT / 'ledgers' / 'sky_mmo_scene_placements.json'
             out_p.parent.mkdir(parents=True, exist_ok=True)
+            _prev = json.loads(out_p.read_text(encoding='utf-8')) if out_p.exists() else []
+            _merged = {str(x.get('id')): x for x in (_prev if isinstance(_prev, list) else []) if isinstance(x, dict) and x.get('id') is not None}
+            for _it in items:
+                _merged[str(_it['id'])] = {**_merged.get(str(_it['id']), {}), **_it}
+            items = list(_merged.values())
             out_p.write_text(json.dumps(items, indent=2) + '\n', encoding='utf-8')
             return self._json(200, {'ok': True, 'count': len(items), 'path': str(out_p)})
         if self.path == '/api/image_prep':

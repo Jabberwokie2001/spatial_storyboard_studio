@@ -352,7 +352,7 @@ window._regAgent = (obj, it) => {
   const mech = _parseMech(it);
   if (mech.home_x === null) mech.home_x = obj.position.x;
   if (mech.home_z === null) mech.home_z = obj.position.z;
-  const ag = { obj, name: String((it && (it.name || it.t)) || 'unit'), mech, mode: 'patrol', ang: window._agents.length * 1.1, vx: 0, vy: 0, vz: 0, yaw: Number((it && it.yaw) || 0), hoop: window._agents.length % hoops.length, obs: new Array(9).fill(0) };
+  const ag = { obj, raw: (it && typeof it === 'object') ? { ...it } : null, name: String((it && (it.name || it.t)) || 'unit'), mech, mode: 'patrol', ang: window._agents.length * 1.1, vx: 0, vy: 0, vz: 0, yaw: Number((it && it.yaw) || 0), hoop: window._agents.length % hoops.length, obs: new Array(9).fill(0) };
   if (mech.role === 'building') ag.obj.position.y = _th(ag.obj.position.x, ag.obj.position.z);
   window._agents.push(ag);
 };
@@ -465,7 +465,7 @@ addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && 
   tSl.oninput = () => { _tAmp = Number(tSl.value); for (let i = 0; i < _pos.count; i++) { const vx = _pos.getX(i), vz = _pos.getZ(i); _pos.setY(i, Math.abs(vx) < 38 ? Math.min(-2, _th(vx, vz)) : _th(vx, vz)); } _pos.needsUpdate = true; _tGeo.computeVertexNormals(); };
   wBar.appendChild(tSl);
   mkW('+Tree', () => { if (_trM.count >= 260) return; const tx = px - Math.sin(yaw) * 28, tz = pz - Math.cos(yaw) * 28, ty = _th(tx, tz); _dum.position.set(tx, ty + 2.5, tz); _dum.scale.setScalar(1); _dum.updateMatrix(); _trM.setMatrixAt(_trM.count, _dum.matrix); _dum.position.set(tx, ty + 7.5, tz); _dum.updateMatrix(); _cnM.setMatrixAt(_cnM.count, _dum.matrix); _trM.count++; _cnM.count++; _trM.instanceMatrix.needsUpdate = true; _cnM.instanceMatrix.needsUpdate = true; });
-  mkW('Save', async () => { const items = (window._agents || []).map((a, i) => ({ id: 'ck_' + i, name: a.name, x: a.obj.position.x / 0.25, y: a.obj.position.y, z: a.obj.position.z / 0.25, yaw: a.yaw, scale: a.obj.scale.x })); await fetch('/api/placements', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) }); const st = document.getElementById('stat'); if (st) st.textContent = 'SAVED_' + items.length; });
+  mkW('Save', async () => { const items = (window._agents || []).map((a, i) => ({ ...(a.raw || {}), id: (a.raw && a.raw.id) ? a.raw.id : ('ck_' + i), name: a.name, x: +(a.obj.position.x / 0.25).toFixed(3), y: +(a.obj.position.y / 0.08).toFixed(3), z: +(a.obj.position.z / 0.25).toFixed(3), yaw: +a.yaw.toFixed(4), scale: +a.obj.scale.x.toFixed(4) })); await fetch('/api/placements', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) }); const st = document.getElementById('stat'); if (st) st.textContent = 'SAVED_' + items.length; });
   if (typeof _drw !== 'undefined') _drw.appendChild(wBar);
 })();
 </script></body></html>
