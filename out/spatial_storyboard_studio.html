@@ -1076,6 +1076,7 @@ sync();
         const card = (state.nodes || []).find(x => String(x.id) === String(jb.node_id)) || jb.node || { id: jb.node_id, t: jb.node_id, txt: jb.notes || '', img: '' };
         const prevTxt = String(card.txt || '');
         card.txt = '[Running ' + (jb.tool || 'auto') + '...]\n' + prevTxt;
+        runB.textContent = 'Running #' + (jb.order || '?') + '...';
         if (typeof render === 'function') render();
         try {
           const res = await fetch('/api/agent_step', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ node: { id: card.id, t: card.t, txt: prevTxt, img: card.img, x: card.x, y: card.y }, tool: jb.tool || 'auto', linked: jb.linked || '' }) });
