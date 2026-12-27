@@ -1,3 +1,4 @@
+import pathlib, shutil, tempfile
 import os, pathlib, sys, tempfile, unittest
 import numpy as np
 
@@ -199,7 +200,8 @@ class StudioInvariantTests(unittest.TestCase):
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         try:
             conn = http.client.HTTPConnection('127.0.0.1', srv.server_address[1], timeout=30)
-            body = {'tool': 'sprite-8dir', 'node': {'x': 40, 'y': 40, 't': 'Box', 'txt': rel}}
+            _bt = pathlib.Path(tempfile.mkdtemp(prefix='box_inv_')).name
+            body = {'tool': 'sprite-8dir', 'node': {'x': 40, 'y': 40, 't': _bt, 'txt': rel}}
             conn.request('POST', '/api/agent_step', json.dumps(body), {'X-Studio-Token': ss.STUDIO_TOKEN})
             cards = json.loads(conn.getresponse().read())['next_nodes']
             conn.close()
