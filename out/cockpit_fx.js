@@ -30,10 +30,10 @@ window._attachPlume = function(obj, kind) {
   const k = String(kind).toLowerCase();
   const col = k === 'cyan' ? 0x38bdf8 : (k === 'violet' ? 0xc084fc : (k === 'amber' ? 0xfb923c : 0));
   if (!col) return;
-  if (!window._plumeGeo) { window._plumeGeo = new THREE.ConeGeometry(0.55, 2.8, 8); window._plumeGeo.rotateX(Math.PI / 2); }
+  if (!window._plumeGeo) { window._plumeGeo = new THREE.ConeGeometry(0.09, 0.45, 8); window._plumeGeo.rotateX(Math.PI / 2); }
   if (!window._plumeMats[k]) window._plumeMats[k] = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
   const cn = new THREE.Mesh(window._plumeGeo, window._plumeMats[k]);
-  cn.position.set(0, 0, 2.4); obj.add(cn);
+  cn.position.set(0, 0, 0.65); obj.add(cn);
 };
 window._weather = 'clear'; window._atm = null;
 window._initAtmosphere = function(sc) {
