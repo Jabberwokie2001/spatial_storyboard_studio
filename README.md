@@ -9,7 +9,7 @@ Built for game asset workflows (2D concept sheets, 8-direction pre-rendered spri
 
 ## Quick Start
 1. Run `./setup_deps.ps1` (Windows) or `./setup_deps.sh` (macOS/POSIX) to install Python packages and Blender.
-2. Optionally set `STUDIO_ROOT` (defaults to the repository root), `BLENDER_EXE` (path to the Blender binary if not on `PATH` or in the default Windows install folder), `TRELLIS_PYTHON` / `TRELLIS_SCRIPT` (optional overrides for offline TRELLIS), and `STUDIO_VISION_MODEL` (Ollama vision model used by `scripts/seed_brief.py` for 2D seed briefs; defaults to `qwen3.5:4b`).
+2. Optionally set `STUDIO_ROOT` (defaults to the repository root), `BLENDER_EXE` (path to the Blender binary if not on `PATH` or in the default Windows install folder), `TRELLIS_PYTHON` / `TRELLIS_SCRIPT` (optional overrides for offline TRELLIS; kept warm across batches by `scripts/trellis_batch.py --serve 300`, with the adapter contract shown in `scripts/trellis_stub_example.py`), and `STUDIO_VISION_MODEL` (Ollama vision model used by `scripts/seed_brief.py` for 2D seed briefs; defaults to `qwen3.5:4b`).
 3. Start `python scripts/storyboard_server.py` and open `http://127.0.0.1:8091/spatial_storyboard_studio.html`.
 
 
