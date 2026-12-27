@@ -266,5 +266,25 @@ class StudioInvariantTests(unittest.TestCase):
             refs = pool.count(py.stem) + pool.count(py.name)
             self.assertGreater(refs, 0, f'orphaned script: {py.name}')
 
+
+def test_boundary_edge_tuples_and_ledgers():
+    import json, pathlib, re
+    rt = pathlib.Path(__file__).resolve().parent.parent
+    html = (rt / 'out' / 'spatial_storyboard_studio.html').read_text(encoding='utf-8')
+    assert not re.search(r'edges\.push\(\s*\{\s*a\s*:', html), 'edges must use [from, to] tuples'
+    assert (rt / 'scripts' / 'trellis_batch.py').is_file()
+    sf = rt / 'ledgers' / 'storyboard_state.json'
+    if sf.is_file():
+        db = json.loads(sf.read_text(encoding='utf-8-sig'))
+        for pk, pv in (db.get('projects') or {}).items():
+            for e in (pv.get('edges') or []):
+                assert isinstance(e, list) and len(e) == 2, f'bad edge in {pk}: {e!r}'
+    qf = rt / 'ledgers' / 'studio_job_queue.json'
+    if qf.is_file():
+        for row in json.loads(qf.read_text(encoding='utf-8-sig')):
+            for k in ('id', 'node_id', 'tool', 'status'):
+                assert k in row, f'missing queue key {k}: {row!r}'
+
+
 if __name__ == "__main__":
     unittest.main()
