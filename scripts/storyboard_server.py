@@ -139,6 +139,31 @@ def ask_ollama(model, prompt, images=None):
             return json.loads(resp.read().decode('utf-8')).get('response', '').strip()
     except (OSError, TimeoutError, ValueError) as exc:
         return json.dumps({'title': 'Offline Step', 'text': f'Ollama offline ({type(exc).__name__}); local step output preserved.'})
+_WARM_TRELLIS_PROC = None
+_WARM_TRELLIS_LOCK = __import__('threading').Lock()
+def _run_trellis_warm(py_exe, src_img, glb_abs, seed, max_tris, env):
+    global _WARM_TRELLIS_PROC
+    import json as _jt, subprocess as _spt
+    batch_py = str(APP_ROOT / 'scripts' / 'trellis_batch.py')
+    with _WARM_TRELLIS_LOCK:
+        try:
+            if _WARM_TRELLIS_PROC is None or _WARM_TRELLIS_PROC.poll() is not None:
+                _WARM_TRELLIS_PROC = _spt.Popen([py_exe, batch_py, '--serve', '300'], stdin=_spt.PIPE, stdout=_spt.PIPE, stderr=_spt.DEVNULL, text=True, env=env)
+            _WARM_TRELLIS_PROC.stdin.write(_jt.dumps({'img': str(src_img), 'out_glb': str(glb_abs), 'seed': int(seed), 'max_tris': int(max_tris)}) + '\n')
+            _WARM_TRELLIS_PROC.stdin.flush()
+            _ln = _WARM_TRELLIS_PROC.stdout.readline()
+            if _ln and _jt.loads(_ln).get('ok') and glb_abs.is_file() and glb_abs.stat().st_size > 0:
+                return _spt.CompletedProcess([py_exe, batch_py], 0, _ln, '')
+        except Exception:
+            pass
+        try:
+            if _WARM_TRELLIS_PROC is not None and _WARM_TRELLIS_PROC.poll() is None:
+                _WARM_TRELLIS_PROC.kill()
+        except Exception:
+            pass
+        _WARM_TRELLIS_PROC = None
+    return _spt.run([py_exe, os.environ.get('TRELLIS_SCRIPT', r'C:\tools\trellis_to_glb.py'), str(src_img), str(glb_abs), str(seed), str(max_tris)], capture_output=True, text=True, timeout=300, env=env)
+
 class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(OUT), **kwargs)
@@ -530,7 +555,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _glb_abs.parent.mkdir(parents=True, exist_ok=True)
                     _tseed = int(body.get('seed', 1) or 1)
                     _tr_env = dict(os.environ, HF_HUB_OFFLINE='1')
-                    _tr_res = _sp_tr.run([os.environ.get('TRELLIS_PYTHON', r'C:\tools\trellis_venv\Scripts\python.exe'), os.environ.get('TRELLIS_SCRIPT', r'C:\tools\trellis_to_glb.py'), str(_src_img), str(_glb_abs), str(_tseed), str(_mt)], capture_output=True, text=True, timeout=300, env=_tr_env)
+                    _tr_res = _run_trellis_warm(os.environ.get('TRELLIS_PYTHON', r'C:\tools\trellis_venv\Scripts\python.exe'), _src_img, _glb_abs, _tseed, _mt, _tr_env)
                     if _tr_res.returncode != 0 or not _glb_abs.is_file() or _glb_abs.stat().st_size == 0:
                         return self._json(500, {'ok': False, 'error': 'trellis_failed', 'detail': (_tr_res.stderr or _tr_res.stdout)[-240:]})
                     import iterative_mesh_step as _ims_tr, trimesh as _tm_tr
