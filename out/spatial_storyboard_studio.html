@@ -1084,7 +1084,7 @@ sync();
           card.txt = prevTxt;
           if (body.next_node) {
             state.nodes.push(body.next_node);
-            if (Array.isArray(state.edges)) state.edges.push({ a: card.id, b: body.next_node.id });
+            if (Array.isArray(state.edges)) state.edges.push([card.id, body.next_node.id]);
           }
           await fetch('/api/queue/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: jb.id }) });
         } catch (err) {
@@ -1103,6 +1103,7 @@ sync();
   qTog.style.cssText = 'position:fixed;right:64px;bottom:12px;z-index:99;font-size:11px;padding:4px 8px;background:#0f172a;color:#22c55e;border:1px solid #22c55e;border-radius:4px;cursor:pointer';
   qTog.onclick = () => { const show = box.style.display === 'none'; box.style.display = show ? 'block' : 'none'; if (show) window._refreshQueuePanel(true); };
   document.body.appendChild(qTog);
+  if (typeof state !== 'undefined' && Array.isArray(state.edges)) { let ef = false; state.edges = state.edges.map(e => { if (e && !Array.isArray(e) && e.a && e.b) { ef = true; return [e.a, e.b]; } return e; }).filter(e => Array.isArray(e) && e.length >= 2); if (ef && typeof save === 'function') save(); }
   window._refreshQueuePanel(false);
 })();
 </script></body></html>
