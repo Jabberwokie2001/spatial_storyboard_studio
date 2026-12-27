@@ -504,7 +504,7 @@ save();
 };
 nb.appendChild(_tsel);
 mkBtn('Agent Step','agent-step','pri',()=>triggerSinglePaneLoop(n,_tsel.value));
-mkBtn('Queue','queue-step','',()=>fetch('/api/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({node_id:n.id,tool:_tsel.value,notes:String(n.txt||''),node:{id:n.id,t:n.t,txt:n.txt,img:n.img,x:n.x,y:n.y},linked:linkedText(n)})}).then(r=>r.json()).then(j=>{const b=document.getElementById('syncBadge');
+mkBtn('Queue','queue-step','',()=>fetch('/api/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({node_id:n.id,tool:_tsel.value,notes:String(n.txt||''),node:{id:n.id,t:n.t,txt:n.txt,img:n.img,x:n.x,y:n.y},linked:(Array.isArray(linkedText(n))?linkedText(n).join(' '):String(linkedText(n)||''))})}).then(r=>r.json()).then(j=>{const b=document.getElementById('syncBadge');
 if(b&&j.job)b.textContent='Queued #'+j.job.order+' ('+j.job.tool+')';if(window._refreshQueuePanel)window._refreshQueuePanel(true);
 }).catch(()=>{}));
 const _visBtns=n.buttons||(state.ui&&state.ui.cardButtons)||['prep','3d','best-ball'];
@@ -1081,7 +1081,7 @@ sync();
         runB.textContent = 'Running #' + (jb.order || '?') + '...';
         if (typeof render === 'function') render();
         try {
-          const res = await fetch('/api/agent_step', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ node: { id: card.id, t: card.t, txt: prevTxt, img: card.img, x: card.x, y: card.y }, tool: jb.tool || 'auto', linked: jb.linked || '' }) });
+          const res = await fetch('/api/agent_step', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ node: { id: card.id, t: card.t, txt: prevTxt, img: card.img, x: card.x, y: card.y }, tool: jb.tool || 'auto', linked: Array.isArray(jb.linked) ? jb.linked.join(' ') : String(jb.linked || '') }) });
           const body = await res.json().catch(() => ({}));
           if (!res.ok || !body.ok) throw new Error('HTTP ' + res.status + (body.error ? ': ' + body.error : ''));
           card.txt = prevTxt;
@@ -1108,7 +1108,7 @@ sync();
   document.body.appendChild(qTog);
   if (typeof state !== 'undefined' && Array.isArray(state.nodes)) {
     let cleaned = false;
-    state.nodes.forEach(nd => { const s = String(nd.txt || ''); const c = s.replace(/^(?:\[Running [^\]]*\]\s*\r?\n?)+/g, ''); if (c !== s) { nd.txt = c; cleaned = true; } });
+    state.nodes.forEach(nd => { if (nd._busy) { nd._busy = 0; cleaned = true; } const s = String(nd.txt || ''); const c = s.replace(/^(?:\[Running [^\]]*\]\s*\r?\n?)+/g, ''); if (c !== s) { nd.txt = c; cleaned = true; } });
     if (cleaned) { if (typeof save === 'function') save(); if (typeof render === 'function') render(); }
   }
   window._refreshQueuePanel(false);
