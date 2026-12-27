@@ -263,6 +263,26 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             _lim = max(1, min(16, int(body.get('max_jobs', 16))))
             _done = _jq.drain_queue(lambda jb: {'dispatched': True, 'tool': jb.get('tool', 'auto'), 'node_id': jb.get('node_id', '')}, path=_qp, max_jobs=_lim)
             return self._json(200, {'ok': True, 'ran': len(_done), 'items': _done})
+        if self.path == '/api/notes/spatial':
+            _sref = body.get('spatial_ref') if isinstance(body.get('spatial_ref'), dict) else {}
+            _ntxt = str(body.get('text') or '').strip()[:600]
+            if not _ntxt:
+                return self._json(400, {'ok': False, 'error': 'empty_note'})
+            _vol = str(_sref.get('volume') or 'default')[:120]
+            _eid = str(_sref.get('entity_id') or '')[:120]
+            _mdl = str(_sref.get('model') or '')[:200]
+            _pos = [float(v) for v in (_sref.get('position') or [0, 0, 0])[:3]]
+            _sf = STUDIO_ROOT / 'ledgers' / 'storyboard_state.json'
+            _db = json.loads(_sf.read_text(encoding='utf-8')) if _sf.exists() else {'active': 'default', 'projects': {'default': {'nodes': [], 'edges': []}}}
+            _pk = str(_db.get('active') or 'default')
+            _proj = _db.setdefault('projects', {}).setdefault(_pk, {'nodes': [], 'edges': []})
+            _nds = _proj.setdefault('nodes', [])
+            _nid = f'note_{int(time.time() * 1000) % 99999999}'
+            _ref_line = f'[ref vol={_vol} id={_eid or "none"} pos={_pos} model={_mdl or "none"}]'
+            _nds.append({'id': _nid, 'x': 120 + (len(_nds) % 6) * 60, 'y': 120 + (len(_nds) % 4) * 50, 't': f'Note: {_eid or _vol}', 'img': '', 'txt': _ref_line + '\n' + _ntxt, 'spatial_ref': {'volume': _vol, 'entity_id': _eid, 'model': _mdl, 'position': _pos}, 'st': ''})
+            _sf.parent.mkdir(parents=True, exist_ok=True)
+            _sf.write_text(json.dumps(_db, indent=2), encoding='utf-8')
+            return self._json(200, {'ok': True, 'id': _nid, 'project': _pk})
         if self.path == '/api/placements':
             raw = body.get('items') if isinstance(body, dict) else []
             items = []

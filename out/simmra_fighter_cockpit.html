@@ -461,6 +461,13 @@ addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && 
   mkW('Scale-', () => { if (window._selObj) { window._selObj.scale.multiplyScalar(0.83); updHud(); } });
   mkW('Up+', () => { if (window._selObj) { window._selObj.position.y += 2; updHud(); } });
   mkW('Dn-', () => { if (window._selObj) { window._selObj.position.y -= 2; updHud(); } });
+  mkW('X+', () => { if (window._selObj) { window._selObj.position.x += 2; updHud(); } });
+  mkW('X-', () => { if (window._selObj) { window._selObj.position.x -= 2; updHud(); } });
+  mkW('Z+', () => { if (window._selObj) { window._selObj.position.z += 2; updHud(); } });
+  mkW('Z-', () => { if (window._selObj) { window._selObj.position.z -= 2; updHud(); } });
+  mkW('Yaw+', () => { if (window._selObj) { window._selObj.rotation.y += 0.25; if (window._selAgent) window._selAgent.yaw = window._selObj.rotation.y; updHud(); } });
+  mkW('Yaw-', () => { if (window._selObj) { window._selObj.rotation.y -= 0.25; if (window._selAgent) window._selAgent.yaw = window._selObj.rotation.y; updHud(); } });
+  mkW('+Note', async () => { const ag = window._selAgent, o = window._selObj || player, raw = (ag && ag.raw) || {}; const vol = new URLSearchParams(location.search).get('sector') || raw.sector || 'default'; const pos = [+(o.position.x / 0.25).toFixed(2), +(o.position.y / 0.08).toFixed(2), +(o.position.z / 0.25).toFixed(2)]; const txt = prompt('Canvas note for ' + (raw.id || (ag && ag.name) || 'point') + ':'); if (!txt) return; const r = await fetch('/api/notes/spatial', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: txt, spatial_ref: { volume: vol, entity_id: String(raw.id || ''), model: String(raw.model || ''), position: pos } }) }); const st = document.getElementById('stat'); if (st) st.textContent = r.ok ? 'NOTE_SENT' : ('NOTE_ERR_' + r.status); });
   const tSl = document.createElement('input'); tSl.type = 'range'; tSl.min = '0.3'; tSl.max = '2.2'; tSl.step = '0.1'; tSl.value = '1.0'; tSl.title = 'Terrain height'; tSl.style.width = '78px';
   tSl.oninput = () => { _tAmp = Number(tSl.value); for (let i = 0; i < _pos.count; i++) { const vx = _pos.getX(i), vz = _pos.getZ(i); _pos.setY(i, Math.abs(vx) < 38 ? Math.min(-2, _th(vx, vz)) : _th(vx, vz)); } _pos.needsUpdate = true; _tGeo.computeVertexNormals(); };
   wBar.appendChild(tSl);
