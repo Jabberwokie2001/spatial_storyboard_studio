@@ -332,7 +332,7 @@ const pal={amber:'#f59e0b',gold:'#eab308',limestone:'#d6cfc2',slate:'#475569',co
 const low=t.toLowerCase();
 for(const k of Object.keys(pal)){if(new RegExp('\\b'+k+'\\b').test(low))return pal[k];
 }return '#facc15';
-} window._resolvePromotionBundle=function(n){const rs=linkedText(n);const ownG=(n&&n.artifact)||((String((n&&n.txt)||'').match(/((?:assets\/models|cards)\/[A-Za-z0-9_./-]+\.glb)/)||[])[1])||'';const lnkG=((String(rs||'').match(/((?:assets\/models|cards)\/[A-Za-z0-9_./-]+\.glb)/)||[])[1])||'';const art=ownG||lnkG;const stage=n&&n.st==='app'?'approved':(art?(/_(zones|baked8|uv)/.test(art)?'painted':'meshed'):(n&&n.img?'prepped':'draft'));return {stage,artifact:art,rules:rs};};function promoteToDiorama(){const app=state.nodes.filter(n=>n.st==='app').map(n=>{const _pb=window._resolvePromotionBundle(n),rs=_pb.rules;
+} function promoteToDiorama(){const app=state.nodes.filter(n=>n.st==='app').map(n=>{const rs=linkedText(n);
 const _bg=((String(n.txt)+' '+rs.join(' ')).match(/(?:assets\/models|cards|flyer_out|npc_out|library)\/[\w.\/-]+\.glb/)||[''])[0];
 const _pk=(n.palette&&n.palette.startsWith('builtin:')&&n.palette!=='builtin:base')?n.palette.slice(8):'';
 const _vg=(_bg&&_pk)?_bg.replace(/\.glb$/i,'_'+_pk+'.glb'):_bg;
@@ -457,7 +457,6 @@ const mkBtn=(lbl,act,cls,fn)=>{const bt=document.createElement('button');bt.type
 mkBtn('Approve','approve','ok',()=>{n.st=n.st==='app'?'':'app';save();render();});
 mkBtn('Rename','rename','',()=>{const nv=prompt('Display name (keeps file paths intact):',n.t||'');if(!nv)return;if(!n.orig_t)n.orig_t=n.t||'';n.t=nv.trim();save();render();});
 mkBtn('Path','path','',()=>{const g=(String(n.txt||'').match(/[A-Za-z0-9_./-]+\.glb/)||['none'])[0];const msg='img: out/'+(n.img||'none')+'\nglb: out/'+g+(n.orig_t?'\norig: '+n.orig_t:'');if(navigator.clipboard)navigator.clipboard.writeText(msg).catch(()=>{});prompt('Disk paths (copied):',msg);});
-const _jb=window._jobBadgeMap&&window._jobBadgeMap[String(n.id)];if(_jb){mkBtn(_jb.state+(_jb.tool?' '+_jb.tool:''),'job-pill',_jb.state==='failed'?'':'ok',()=>{if(_jb.detail)alert(_jb.detail);});}
 
 
 
@@ -504,7 +503,7 @@ save();
 };
 nb.appendChild(_tsel);
 mkBtn('Agent Step','agent-step','pri',()=>triggerSinglePaneLoop(n,_tsel.value));
-mkBtn('Queue','queue-step','',()=>fetch('/api/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({node_id:n.id,tool:_tsel.value,notes:String(n.txt||''),node:{id:n.id,t:n.t,txt:n.txt,img:n.img,x:n.x,y:n.y},linked:(Array.isArray(linkedText(n))?linkedText(n).join(' '):String(linkedText(n)||''))})}).then(r=>r.json()).then(j=>{const b=document.getElementById('syncBadge');
+mkBtn('Queue','queue-step','',()=>fetch('/api/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({node_id:n.id,tool:_tsel.value,notes:String(n.txt||''),node:{id:n.id,t:n.t,txt:n.txt,img:n.img,x:n.x,y:n.y},linked:linkedText(n)})}).then(r=>r.json()).then(j=>{const b=document.getElementById('syncBadge');
 if(b&&j.job)b.textContent='Queued #'+j.job.order+' ('+j.job.tool+')';if(window._refreshQueuePanel)window._refreshQueuePanel(true);
 }).catch(()=>{}));
 const _visBtns=n.buttons||(state.ui&&state.ui.cardButtons)||['prep','3d','best-ball'];
@@ -1050,7 +1049,6 @@ sync();
   const clsB = document.createElement('button'); clsB.type = 'button'; clsB.textContent = 'x'; clsB.onclick = () => { box.style.display = 'none'; };
   const lst = document.createElement('div');
   btns.append(runB, clsB); hdr.append(ttl, btns); box.append(hdr, lst); document.body.appendChild(box);
-  window._jobBadgeMap = {};
   window._refreshQueuePanel = async (show) => {
     if (show) box.style.display = 'block';
     const r = await fetch('/api/queue'); if (!r.ok) return;
@@ -1077,11 +1075,10 @@ sync();
       for (const jb of pend) {
         const card = (state.nodes || []).find(x => String(x.id) === String(jb.node_id)) || jb.node || { id: jb.node_id, t: jb.node_id, txt: jb.notes || '', img: '' };
         const prevTxt = String(card.txt || '');
-        window._jobBadgeMap[String(jb.node_id)] = { state: 'running', tool: jb.tool || 'auto', detail: '' };
-        runB.textContent = 'Running #' + (jb.order || '?') + '...';
+        card.txt = '[Running ' + (jb.tool || 'auto') + '...]\n' + prevTxt;
         if (typeof render === 'function') render();
         try {
-          const res = await fetch('/api/agent_step', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ node: { id: card.id, t: card.t, txt: prevTxt, img: card.img, x: card.x, y: card.y }, tool: jb.tool || 'auto', linked: Array.isArray(jb.linked) ? jb.linked.join(' ') : String(jb.linked || '') }) });
+          const res = await fetch('/api/agent_step', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ node: { id: card.id, t: card.t, txt: prevTxt, img: card.img, x: card.x, y: card.y }, tool: jb.tool || 'auto', linked: jb.linked || '' }) });
           const body = await res.json().catch(() => ({}));
           if (!res.ok || !body.ok) throw new Error('HTTP ' + res.status + (body.error ? ': ' + body.error : ''));
           card.txt = prevTxt;
@@ -1091,7 +1088,7 @@ sync();
           }
           await fetch('/api/queue/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: jb.id }) });
         } catch (err) {
-          window._jobBadgeMap[String(jb.node_id)] = { state: 'failed', tool: jb.tool || 'auto', detail: String(err.message || err) };
+          card.txt = '[Queue error (' + (jb.tool || 'auto') + '): ' + String(err.message || err) + ']\n' + prevTxt;
         }
         if (typeof save === 'function') save();
         if (typeof render === 'function') render();
@@ -1106,11 +1103,6 @@ sync();
   qTog.style.cssText = 'position:fixed;right:64px;bottom:12px;z-index:99;font-size:11px;padding:4px 8px;background:#0f172a;color:#22c55e;border:1px solid #22c55e;border-radius:4px;cursor:pointer';
   qTog.onclick = () => { const show = box.style.display === 'none'; box.style.display = show ? 'block' : 'none'; if (show) window._refreshQueuePanel(true); };
   document.body.appendChild(qTog);
-  if (typeof state !== 'undefined' && Array.isArray(state.nodes)) {
-    let cleaned = false;
-    state.nodes.forEach(nd => { if (nd._busy) { nd._busy = 0; cleaned = true; } const s = String(nd.txt || ''); const c = s.replace(/^(?:\[Running [^\]]*\]\s*\r?\n?)+/g, ''); if (c !== s) { nd.txt = c; cleaned = true; } });
-    if (cleaned) { if (typeof save === 'function') save(); if (typeof render === 'function') render(); }
-  }
   window._refreshQueuePanel(false);
 })();
 </script></body></html>
