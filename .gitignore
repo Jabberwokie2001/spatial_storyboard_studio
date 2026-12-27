@@ -10,3 +10,6 @@ ledgers/
 .env
 !out/assets/vendor/
 !out/assets/vendor/**
+out/cards/
+out/circle3_scratch/
+out/vfx_out/
