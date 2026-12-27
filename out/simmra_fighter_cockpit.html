@@ -148,7 +148,7 @@ fetch("/api/placements").then(r => r.ok ? r.json() : []).then(d => {
         g.scene.scale.setScalar(scVal);
 
         g.scene.traverse(ch => { if (ch.isMesh && ch.geometry && ch.geometry.attributes && ch.geometry.attributes.color) { const ms = Array.isArray(ch.material) ? ch.material : [ch.material]; ms.forEach(mt => { if (mt) { mt.vertexColors = true; mt.needsUpdate = true; } }); } });
-        placeGrp.add(g.scene); if (window._regAgent) window._regAgent(g.scene, it);
+        placeGrp.add(g.scene); if (g.animations && g.animations.length) { window._mixers = window._mixers || []; const mx = new THREE.AnimationMixer(g.scene); mx.clipAction(g.animations[0]).play(); window._mixers.push(mx); } if (window._regAgent) window._regAgent(g.scene, it);
 
       }, undefined, () => {});
 
@@ -364,6 +364,7 @@ window._stepAgents = () => {
   if (!window._dronesOn) return;
   if (!window._lockRings) { const rG = new THREE.RingGeometry(4.2, 5.1, 24), rM = new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }); window._lockRings = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(rG, rM); m.visible = false; sc.add(m); return m; }); }
   window._lockedTargets = new Set();
+  if (window._mixers) { for (const mx of window._mixers) mx.update(1 / 60); }
   if (window._initFx) { window._initFx(sc); window._stepFx(cam); }
   if (window._initAtmosphere) { window._initAtmosphere(sc); window._stepAtmosphere(cam); }
   if (window._spawnRichTrees) window._spawnRichTrees(sc, _th);
