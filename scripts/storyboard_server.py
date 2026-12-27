@@ -480,6 +480,9 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _bb_img = str(body.get('img') or _img_arg or '')
                     _bb_rep = _rbb(_bb_glb, img_rel=_bb_img, max_tris=int(body.get('max_tris', 10000) or 10000), amber=('amber' in blob), project=str(body.get('project', '')))
                     return self._json(200, {'ok': True, 'tool': 'best-ball', 'best_ball': _bb_rep})
+                _adv = ''
+                if _req_tool == 'trellis' and '[prep]' not in blob and 'prep_' not in str(_img_arg):
+                    _adv = ' [advisory: run Prep first for an 8% white border]'
                 if _req_tool == 'trellis':
                     import subprocess as _sp_tr
                     from iterative_mesh_step import _render_iso_preview as _rip_tr
@@ -630,7 +633,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _proj_uv(_g_in, _i_in, OUT / _out_rel, plane=_plane)
                     _record_card_artifact(_cs, _out_rel, 'uv-project')
                     _prev_rel = _img_arg
-                    _warn = ' [note: add color ignored by uv-project]' if 'add color' in blob else ''
+                    _adv = ' [advisory: run uv-project from the painted 2D card with the .glb path in its note]' if any(k in blob for k in ('[trellis]', '[8dir', '[zones]')) else ''
+                    _warn = (' [note: add color ignored by uv-project]' if 'add color' in blob else '') + _adv
                     _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Asset') + f' [uv:{_plane}]', 'img': _prev_rel, 'txt': f'UV {_plane} -> {_out_rel}{_warn}', 'st': ''}
                     return self._json(200, {'ok': True, 'next_node': _nxt})
                 if _req_tool in ('zones', 'amber-zones'):

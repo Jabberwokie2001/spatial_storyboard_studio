@@ -455,6 +455,8 @@ const mkBtn=(lbl,act,cls,fn)=>{const bt=document.createElement('button');bt.type
 
 
 mkBtn('Approve','approve','ok',()=>{n.st=n.st==='app'?'':'app';save();render();});
+mkBtn('Rename','rename','',()=>{const nv=prompt('Display name (keeps file paths intact):',n.t||'');if(!nv)return;if(!n.orig_t)n.orig_t=n.t||'';n.t=nv.trim();save();render();});
+mkBtn('Path','path','',()=>{const g=(String(n.txt||'').match(/[A-Za-z0-9_./-]+\.glb/)||['none'])[0];const msg='img: out/'+(n.img||'none')+'\nglb: out/'+g+(n.orig_t?'\norig: '+n.orig_t:'');if(navigator.clipboard)navigator.clipboard.writeText(msg).catch(()=>{});prompt('Disk paths (copied):',msg);});
 
 
 
