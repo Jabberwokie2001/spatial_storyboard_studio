@@ -389,10 +389,10 @@ addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && 
 window._agents = []; window._dronesOn = true; window._selAgent = null;
 function _parseMech(it) {
   const txt = [it && it.t, it && it.name, it && it.txt].concat((it && it.rules) || []).join(' ');
-  const m = { role: 'craft', domain: 'air', max_slope: 0.45, speed: 0.35, patrol: 'hoops', home_x: null, home_z: null, zone_r: 75, min_alt: 10, max_alt: 45, group: 'default', react_group: '', react: '', react_r: 55, idle_sep: 22, chase_sep: 8, leash_r: 160, fire_r: 65, lock_s: 0.8, cooldown_s: 1.4, frag_r: 10, hp: 3, plume: '', plume_scale: 1 };
+  const m = { role: 'craft', domain: 'air', max_slope: 0.45, speed: 0.35, patrol: 'hoops', home_x: null, home_z: null, zone_r: 75, min_alt: 10, max_alt: 45, respawn_s: 6, group: 'default', react_group: '', react: '', react_r: 55, idle_sep: 22, chase_sep: 8, leash_r: 160, fire_r: 65, lock_s: 0.8, cooldown_s: 1.4, frag_r: 10, hp: 3, plume: '', plume_scale: 1 };
   txt.replace(/\b(role|domain|medium|patrol|react|plume)\s*[=:]\s*([A-Za-z_]+)/gi, (_, k, v) => { const lk = k.toLowerCase(), lv = v.toLowerCase(); if (lk === 'role') m.role = (lv === 'building' || lv === 'stationary') ? 'building' : 'craft'; else if (lk === 'domain' || lk === 'medium') m.domain = lv; else m[lk] = lv; });
   txt.replace(/\b(group|react_group)\s*[=:]\s*([A-Za-z0-9_-]+)/gi, (_, k, v) => { m[k.toLowerCase()] = v.toLowerCase(); });
-  txt.replace(/\b(max_slope|speed|home_x|home_z|zone_r|min_alt|max_alt|react_r|idle_sep|chase_sep|leash_r|fire_r|lock_s|cooldown_s|frag_r|hp|plume_scale)\s*[=:]\s*(-?[\d.]+)/gi, (_, k, v) => { const n = Number(v); if (Number.isFinite(n)) m[k.toLowerCase()] = n; });
+  txt.replace(/\b(max_slope|speed|home_x|home_z|zone_r|min_alt|max_alt|alt_min|alt_max|zone_x|zone_z|respawn_s|react_r|idle_sep|chase_sep|leash_r|fire_r|lock_s|cooldown_s|frag_r|hp|plume_scale)\s*[=:]\s*(-?[\d.]+)/gi, (_, k, v) => { const _am = { alt_min: 'min_alt', alt_max: 'max_alt', zone_x: 'home_x', zone_z: 'home_z' }; k = _am[k.toLowerCase()] || k;; const n = Number(v); if (Number.isFinite(n)) m[k.toLowerCase()] = n; });
   m.speed = Math.max(0.02, m.speed); return m;
 }
 window._regAgent = (obj, it) => {
@@ -438,6 +438,7 @@ window._stepAgents = () => {
     ag.yaw += Math.max(-0.045, Math.min(0.045, diff * 0.08));
     const nx = pos.x - Math.sin(ag.yaw) * m.speed, nz = pos.z - Math.cos(ag.yaw) * m.speed;
     const curH = _th(pos.x, pos.z), nxtH = _th(nx, nz), slope = Math.abs(nxtH - curH) / Math.max(0.1, m.speed);
+    if (ag.hp <= 0) { if (!ag._respawnAt) { ag._respawnAt = performance.now() + Math.max(0.5, Number(m.respawn_s ?? 6)) * 1000; ag.obj.visible = false; } if (performance.now() >= ag._respawnAt) { ag.hp = m.hp; ag._respawnAt = 0; ag.obj.visible = true; if (m.home_x !== null && m.home_z !== null) { pos.x = m.home_x; pos.z = m.home_z; } } continue; }
     if (m.domain === 'ground' && (nxtH < -0.4 || slope > m.max_slope)) { ag.yaw += 0.35; continue; }
     if (m.domain === 'water' && nxtH > -0.6) { ag.yaw += 0.35; continue; }
     ag.vx = nx - pos.x; ag.vz = nz - pos.z; pos.x = nx; pos.z = nz;
