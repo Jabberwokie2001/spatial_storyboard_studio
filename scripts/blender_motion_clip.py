@@ -4,13 +4,18 @@ import bpy
 def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     if len(argv) < 2:
-        raise SystemExit('usage: blender --background --python blender_motion_clip.py -- <in.glb> <out.glb> [hover|bank|spin] [frames]')
+        raise SystemExit('usage: blender --background --python blender_motion_clip.py -- <in.glb> <out.glb> [hover|bank|spin] [frames] [part_match]')
     src_glb, dst_glb = argv[0], argv[1]
     clip = (argv[2] if len(argv) > 2 else 'hover').strip().lower()
+    valid_clips = ('hover', 'bank', 'spin')
+    if clip not in valid_clips:
+        raise SystemExit(f'unknown clip {clip!r}; expected one of {valid_clips}')
     frames = max(12, int(argv[3])) if len(argv) > 3 else 48
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=src_glb)
-    roots = [o for o in bpy.context.scene.objects if o.parent is None]
+    part_match = (argv[4] if len(argv) > 4 else '').strip().lower()
+    matched = [o for o in bpy.context.scene.objects if part_match and part_match in o.name.lower()]
+    roots = matched if matched else [o for o in bpy.context.scene.objects if o.parent is None]
     rig = bpy.data.objects.new('MotionRig', None)
     bpy.context.scene.collection.objects.link(rig)
     for o in roots:
