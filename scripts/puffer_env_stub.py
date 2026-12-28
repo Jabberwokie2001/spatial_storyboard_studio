@@ -154,7 +154,8 @@ def benchmark_evasion(episodes=40, seed=1):
             hit = False
             for _ in range(120):
                 d_rk = math.sqrt((env.x - rk['pos'][0]) ** 2 + (env.y - rk['pos'][1]) ** 2 + (env.z - rk['pos'][2]) ** 2)
-                dodge = 1.0 if (d_rk < 14.0 and env.dodge_cd <= 0.0) else 0.0
+                tti = d_rk / max(1.0, rk['speed'])
+                dodge = 1.0 if (tti < 0.40 and env.dodge_cd <= 0.0) else 0.0
                 _, rew, _, _, _ = env.step((0.85, 0.45, 1.0, 0.0, dodge))
                 total_reward += rew
                 st = _step_seeker(rk, (env.x, env.y, env.z), env.dodge_active > 0.0, dt)
