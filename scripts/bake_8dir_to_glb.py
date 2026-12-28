@@ -33,8 +33,13 @@ def bake_8views_to_glb(glb_path, view_paths, out_path=None):
     srgb = np.clip(acc / wsum / 255.0, 0, 1)
     lin = np.where(srgb <= 0.04045, srgb / 12.92, ((srgb + 0.055) / 1.055) ** 2.4)  # glTF vertex colours are linear
     rgb = np.round(lin * 255).astype(np.uint8)
+    unseen = (wsum[:, 0] <= 1e-5)
+    if np.any(unseen) and hasattr(mesh.visual, 'to_color'):
+        prev = np.asarray(mesh.visual.to_color().vertex_colors, dtype=np.uint8)
+        if len(prev) == len(verts):
+            rgb[unseen] = prev[unseen, :3]
     rgba = np.column_stack([rgb, np.full((len(verts), 1), 255, dtype=np.uint8)])
-    mesh.visual.vertex_colors = rgba
+    mesh.visual = trimesh.visual.ColorVisuals(mesh, vertex_colors=rgba)
     dst = pathlib.Path(out_path) if out_path else pathlib.Path(glb_path)
     dst.parent.mkdir(parents=True, exist_ok=True)
     mesh.export(str(dst))

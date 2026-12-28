@@ -20,10 +20,12 @@ def main():
     sc.frame_start = 1
     sc.frame_end = frames + 1
     rig.rotation_mode = 'XYZ'
-    for step in range(5):
-        fr = 1 + int(round((frames * step) / 4.0))
-        ph = (2.0 * math.pi * step) / 4.0
-        rig.location = (0.0, 0.0, 0.25 * math.sin(ph) if clip == 'hover' else 0.0)
+    zs = [v.co.z for o in roots if o.type == 'MESH' for v in o.data.vertices]
+    hover_amp = max(0.02, (max(zs) - min(zs)) * 0.08) if len(zs) >= 2 else 0.1
+    for step in range(frames + 1):
+        fr = 1 + step
+        ph = (2.0 * math.pi * step) / float(frames)
+        rig.location = (0.0, 0.0, hover_amp * math.sin(ph) if clip == 'hover' else 0.0)
         rig.rotation_euler = (0.0, 0.28 * math.sin(ph) if clip == 'bank' else 0.0, ph if clip == 'spin' else 0.0)
         rig.keyframe_insert(data_path='location', frame=fr)
         rig.keyframe_insert(data_path='rotation_euler', frame=fr)

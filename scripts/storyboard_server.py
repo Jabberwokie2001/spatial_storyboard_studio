@@ -198,14 +198,16 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 return
         if self.path.split('?', 1)[0] == '/api/library':
             import re as _re_lib
-            lib_root = OUT / 'library'
+            _qproj = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get('project', ['sky_mmo'])[0]
+            lib_root = (OUT / 'library') if _qproj in ('', 'sky_mmo') else (ensure_project_tree(_qproj) / 'library')
+            _rel_root = lib_root.relative_to(OUT).as_posix()
             lib_root.mkdir(parents=True, exist_ok=True)
             groups = {}
             for d in sorted(lib_root.iterdir()):
                 if d.is_dir() and not d.is_symlink() and _re_lib.match(r'^[A-Za-z0-9_-]{1,40}$', d.name):
-                    files = [f'library/{d.name}/{f.name}' for f in sorted(d.iterdir()) if f.is_file() and f.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp', '.glb', '.wav', '.ogg', '.mp3')]
+                    files = [f'{_rel_root}/{d.name}/{f.name}' for f in sorted(d.iterdir()) if f.is_file() and f.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp', '.glb', '.wav', '.ogg', '.mp3')]
                     groups[d.name] = files
-            return self._json(200, {'ok': True, 'root': 'library', 'groups': groups})
+            return self._json(200, {'ok': True, 'project': _qproj, 'root': _rel_root, 'groups': groups})
         u = urllib.parse.urlparse(self.path)
         if u.path == '/api/state':
             proj = urllib.parse.parse_qs(u.query).get('project', ['sky_mmo'])[0]
@@ -515,7 +517,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 import re as _re
                 from iterative_mesh_step import build_iterative_step
                 _pm = _re.search(r'(assets/models/[A-Za-z0-9_.-]+\.glb)', notes_s)
-                _mt = max(1500, min(40000, int(body.get('max_tris', 12000) or 12000)))
+                _nmt = _re.search(r'\b(?:max_tris|tris)\s*=\s*(\d+)', notes_s, _re.I)
+                _mt = max(1500, min(40000, int(body.get('max_tris') or (_nmt.group(1) if _nmt else 12000))))
                 _req_tool = str(body.get('tool', '') or '').strip().lower()
                 _stg = _req_tool if _req_tool in ('cleanup', 'attachments', 'zones', 'auto') else ('zones' if _req_tool == 'amber-zones' else ('cleanup' if any(w in blob for w in ('clean', 'island', 'float', 'weld', 'bridge', 'lint', 'solid')) else ('zones' if any(w in blob for w in ('crevice', 'paint', 'zone', 'color', 'contrast', 'ao', 'shade')) else ('attachments' if any(w in blob for w in ('top', 'detail', 'fin', 'attach', 'socket', 'greeble', 'marker')) else 'auto'))))
                 _raw_img = str(nd.get('img', '') or '')
@@ -542,14 +545,20 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _arr_tr = _np_tr.asarray(_im_tr, dtype=_np_tr.float32)
                     _c_tr = _np_tr.concatenate([_arr_tr[0, :, :3], _arr_tr[-1, :, :3], _arr_tr[:, 0, :3], _arr_tr[:, -1, :3]], axis=0)
                     _bg_tr = _np_tr.median(_c_tr, axis=0)
-                    if float(_bg_tr.min()) < 245.0:
-                        _d_tr = _np_tr.linalg.norm(_arr_tr[:, :, :3] - _bg_tr, axis=2)
-                        _a_tr = _np_tr.where((_arr_tr[:, :, 3] < 16) | (_d_tr < 22.0), 0.0, _arr_tr[:, :, 3]) / 255.0
-                        _comp_tr = _np_tr.clip(_arr_tr[:, :, :3] * _a_tr[:, :, None] + 255.0 * (1.0 - _a_tr[:, :, None]), 0, 255).astype(_np_tr.uint8)
-                        _prep_tr = OUT / 'circle3_scratch' / f'{sid}_trellis_in.png'
-                        _prep_tr.parent.mkdir(parents=True, exist_ok=True)
-                        _PIL_tr.fromarray(_comp_tr, mode='RGB').save(_prep_tr)
-                        _src_img = _prep_tr
+                    from scipy import ndimage as _nd_tr
+                    _d_tr = _np_tr.linalg.norm(_arr_tr[:, :, :3] - _bg_tr, axis=2)
+                    _fg_tr = (_arr_tr[:, :, 3] >= 16) & (_d_tr >= 26.0)
+                    _lbl_tr, _n_tr = _nd_tr.label(_fg_tr)
+                    if _n_tr > 1:
+                        _sz_tr = _nd_tr.sum(_fg_tr, _lbl_tr, range(1, _n_tr + 1))
+                        _keep_tr = _np_tr.isin(_lbl_tr, [i + 1 for i, s in enumerate(_sz_tr) if s >= max(_sz_tr) * 0.015])
+                        _fg_tr = _fg_tr & _keep_tr
+                    _a_tr = _np_tr.where(_fg_tr, _arr_tr[:, :, 3], 0.0) / 255.0
+                    _comp_tr = _np_tr.clip(_arr_tr[:, :, :3] * _a_tr[:, :, None] + 255.0 * (1.0 - _a_tr[:, :, None]), 0, 255).astype(_np_tr.uint8)
+                    _prep_tr = OUT / 'circle3_scratch' / f'{sid}_trellis_in.png'
+                    _prep_tr.parent.mkdir(parents=True, exist_ok=True)
+                    _PIL_tr.fromarray(_comp_tr, mode='RGB').save(_prep_tr)
+                    _src_img = _prep_tr
                     _glb_rel = f'assets/models/{sid}_trellis.glb'
                     _glb_abs = OUT / _glb_rel
                     _glb_abs.parent.mkdir(parents=True, exist_ok=True)
@@ -560,7 +569,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                         return self._json(500, {'ok': False, 'error': 'trellis_failed', 'detail': (_tr_res.stderr or _tr_res.stdout)[-240:]})
                     import iterative_mesh_step as _ims_tr, trimesh as _tm_tr
                     _np_tr = _ims_tr._parse_note_palette(notes_s)
-                    if _np_tr is not None:
+                    if _np_tr is not None and 'zones' in blob:
                         _m_tr = _tm_tr.load(_glb_abs, force='mesh')
                         _ims_tr._apply_surface_zones(_m_tr, amber=('amber' in blob), seed_palette=_np_tr).export(_glb_abs)
                     _tmesh = _lc_tr(_glb_abs)

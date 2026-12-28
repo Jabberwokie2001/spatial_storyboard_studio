@@ -45,7 +45,8 @@ for nm, loc, en in (('Key', (2.6, -2.6, 2.8), 4.0), ('Fill', (-2.4, 2.0, 1.4), 2
     lo_obj.rotation_euler = (Vector((0, 0, 0)) - lo_obj.location).to_track_quat('-Z', 'Y').to_euler()
     sc.collection.objects.link(lo_obj)
 cd = bpy.data.cameras.new('Cam')
-cd.lens = 45
+cd.type = 'ORTHO'
+cd.ortho_scale = (hi - lo).length * 0.55 / 0.45
 cam = bpy.data.objects.new('Cam', cd)
 sc.collection.objects.link(cam)
 sc.camera = cam
