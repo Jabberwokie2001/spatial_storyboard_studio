@@ -288,5 +288,17 @@ def test_boundary_edge_tuples_and_ledgers():
                 assert k in row, f'missing queue key {k}: {row!r}'
 
 
+def test_puffer_env_stub_reset_step_respawn():
+    import puffer_env_stub as pe
+    env = pe.StoryboardUnitEnv({'hp': 10.0, 'respawn_s': 0.5}, dt=0.25)
+    obs0, _ = env.reset(7)
+    assert len(obs0) == 7
+    obs1, _, _, _, info1 = env.step((0.1, 0.2, 1.0, 12.0))
+    assert info1.get('respawning') is True and obs1[6] == 1.0
+    env.step((0.0, 0.0, 0.0, 0.0))
+    obs3, _, _, _, _ = env.step((0.0, 0.0, 0.0, 0.0))
+    assert obs3[6] == 0.0
+
+
 if __name__ == "__main__":
     unittest.main()

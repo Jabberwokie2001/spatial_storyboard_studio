@@ -303,13 +303,6 @@ function loop() {
       });
       sc.add(grp); window._bdRing = grp;
     };
-    (() => {
-      const _proj = new URLSearchParams(location.search).get('project') || '';
-      const _graw = JSON.parse(localStorage.getItem('aether_storyboard_promoted_v1') || 'null');
-      const _raw = (_proj ? JSON.parse(localStorage.getItem('aether_storyboard_promoted_v1::' + _proj) || 'null') : _graw) || (_graw && (!_proj || !_graw.project || _graw.project === _proj) ? _graw : null);
-      const _bdAuto = ((_raw && _raw.items) || []).map(x => x.img).filter(Boolean);
-      if (_bdAuto.length) window._setBackdropRing(_bdAuto);
-    })();
   }
   { const sg = window._sigState, rg = window._sigRig, stale = (performance.now() - sg.ts) > 5000;
     rg.ringMat.color.setHex(stale ? 0x64748b : 0xf59e0b);
