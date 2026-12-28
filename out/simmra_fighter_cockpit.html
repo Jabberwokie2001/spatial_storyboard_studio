@@ -194,7 +194,7 @@ window.spawnHomingRocket = function(origin, target, vfxMap, opts) {
   sc.add(grp);
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(player.quaternion).normalize();
   const r = { grp, tail, target, dir, speed: Number(cfg.speed || 52), turnRate: Number(cfg.turnRate || 3.2), hitRadius: Number(cfg.hitRadius || 3.5), vfxMap: map };
-  _rockets.push(r);
+  if (window._applyRocketRules) window._applyRocketRules(r, (opts && opts.rules) || (window._selAgent && window._selAgent.rules) || opts); _rockets.push(r);
   return r;
 };
 window._dodge = { activeUntil: 0, readyAt: 0, durMs: 450, cdMs: 3000 };
@@ -316,7 +316,6 @@ function loop() {
       });
       sc.add(grp); window._bdRing = grp;
     };
-  }
 
   requestAnimationFrame(loop);
 
