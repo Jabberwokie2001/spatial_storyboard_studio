@@ -108,3 +108,36 @@ class StoryboardUnitEnv:
         dist = math.hypot(self.x - float(r['zone_x']), self.z - float(r['zone_z']))
         reward += 0.1 if dist <= float(r['zone_r']) else -0.2
         return self._obs(), reward, self.steps >= self.max_steps, False, {'zone_dist': dist}
+
+def benchmark_evasion(episodes=40, seed=1):
+    report = {}
+    for name, rules in MISSILE_PRESETS.items():
+        evaded = 0
+        total_reward = 0.0
+        # Harder turn_rate / narrower break_lock_dot demands tighter timed dodge
+        dodge_prob = max(0.25, min(0.95, 1.0 - (rules['turn_rate'] * 0.11) + (rules['break_lock_dot'] * 0.4)))
+        for ep in range(int(episodes)):
+            env = StoryboardUnitEnv(rules, dt=0.1, max_steps=40)
+            env.reset(int(seed) + ep)
+            hp0 = env.hp
+            for st in range(40):
+                incoming = 12.0 if st in (10, 25) else 0.0
+                timed = 1.0 if (st in (9, 10, 24, 25) and env.rng.random() < dodge_prob) else 0.0
+                _, rew, done, _, _ = env.step((0.5, 0.2, 1.0, incoming, timed))
+                total_reward += rew
+                if done:
+                    break
+            if env.hp == hp0:
+                evaded += 1
+        report[name] = {
+            'episodes': int(episodes),
+            'evaded': evaded,
+            'evasion_rate': round(evaded / max(1, int(episodes)), 3),
+            'mean_reward': round(total_reward / max(1, int(episodes)), 3),
+        }
+    return report
+
+
+if __name__ == '__main__':
+    import json
+    print(json.dumps(benchmark_evasion(), indent=2))
