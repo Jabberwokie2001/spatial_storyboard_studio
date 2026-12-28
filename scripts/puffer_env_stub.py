@@ -11,6 +11,29 @@ DEFAULT_RULES = {
     'hp': 30.0,
     'respawn_s': 6.0,
     'fire_r': 45.0,
+    'turn_rate': 2.8,
+    'accel': 12.0,
+    'hit_r': 3.5,
+    'break_lock_dot': 0.35,
+    'dodge_dur_s': 0.45,
+    'dodge_cd_s': 3.0,
+}
+
+MISSILE_PRESETS = {
+    'slow_heavy': {
+        'role': 'craft', 'domain': 'air', 'alt_min': 12.0, 'alt_max': 42.0,
+        'zone_x': 0.0, 'zone_z': 0.0, 'zone_r': 80.0, 'speed': 0.32, 'hp': 45.0,
+        'respawn_s': 8.0, 'react': 'chase', 'fire_r': 55.0,
+        'turn_rate': 1.4, 'accel': 6.0, 'hit_r': 4.8, 'break_lock_dot': 0.45,
+        'dodge_dur_s': 0.45, 'dodge_cd_s': 3.0,
+    },
+    'fast_interceptor': {
+        'role': 'craft', 'domain': 'air', 'alt_min': 16.0, 'alt_max': 48.0,
+        'zone_x': 0.0, 'zone_z': 0.0, 'zone_r': 90.0, 'speed': 0.62, 'hp': 25.0,
+        'respawn_s': 5.0, 'react': 'chase', 'fire_r': 65.0,
+        'turn_rate': 5.2, 'accel': 22.0, 'hit_r': 2.8, 'break_lock_dot': 0.20,
+        'dodge_dur_s': 0.45, 'dodge_cd_s': 3.0,
+    },
 }
 
 class StoryboardUnitEnv:
@@ -32,6 +55,8 @@ class StoryboardUnitEnv:
         self.yaw = self.rng.uniform(-math.pi, math.pi)
         self.hp = float(r['hp'])
         self.respawn_timer = 0.0
+        self.dodge_active = 0.0
+        self.dodge_cd = 0.0
         return self._obs(), {}
 
     def _obs(self):
@@ -52,6 +77,14 @@ class StoryboardUnitEnv:
         r = self.rules
         self.steps += 1
         turn, climb, thr, dmg = (float(action[i]) for i in range(4))
+        dodge_req = float(action[4]) > 0.5 if len(action) > 4 else False
+        self.dodge_active = max(0.0, self.dodge_active - self.dt)
+        self.dodge_cd = max(0.0, self.dodge_cd - self.dt)
+        if dodge_req and self.dodge_cd <= 0.0:
+            self.dodge_active = max(0.1, float(r['dodge_dur_s']))
+            self.dodge_cd = max(self.dodge_active, float(r['dodge_cd_s']))
+        if self.dodge_active > 0.0:
+            dmg = 0.0
         reward = 0.0
         if self.respawn_timer > 0.0:
             self.respawn_timer = max(0.0, self.respawn_timer - self.dt)
