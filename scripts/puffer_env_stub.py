@@ -109,31 +109,71 @@ class StoryboardUnitEnv:
         reward += 0.1 if dist <= float(r['zone_r']) else -0.2
         return self._obs(), reward, self.steps >= self.max_steps, False, {'zone_dist': dist}
 
+def _step_seeker(rk, tgt, dodging, dt):
+    tx, ty, tz = tgt
+    rx, ry, rz = rk['pos']
+    dx, dy, dz = tx - rx, ty - ry, tz - rz
+    dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+    if dist <= rk['hit_r'] and not dodging:
+        return 'hit'
+    if not rk['broken'] and dist > 1e-4:
+        ux, uy, uz = dx / dist, dy / dist, dz / dist
+        vx, vy, vz = rk['dir']
+        align = vx * ux + vy * uy + vz * uz
+        if dodging or align < rk['break_lock_dot']:
+            rk['broken'] = True
+        else:
+            t = min(1.0, rk['turn_rate'] * dt)
+            nx, ny, nz = vx + (ux - vx) * t, vy + (uy - vy) * t, vz + (uz - vz) * t
+            nl = math.sqrt(nx * nx + ny * ny + nz * nz) or 1.0
+            rk['dir'] = [nx / nl, ny / nl, nz / nl]
+    rk['speed'] = min(rk['max_speed'], rk['speed'] + rk['accel'] * dt)
+    rk['pos'] = [rx + rk['dir'][0] * rk['speed'] * dt, ry + rk['dir'][1] * rk['speed'] * dt, rz + rk['dir'][2] * rk['speed'] * dt]
+    rk['age'] += dt
+    return 'miss' if rk['age'] >= 6.0 else 'fly'
+
+
 def benchmark_evasion(episodes=40, seed=1):
     report = {}
+    dt = 0.05
     for name, rules in MISSILE_PRESETS.items():
         evaded = 0
+        broken_locks = 0
         total_reward = 0.0
-        # Harder turn_rate / narrower break_lock_dot demands tighter timed dodge
-        dodge_prob = max(0.25, min(0.95, 1.0 - (rules['turn_rate'] * 0.11) + (rules['break_lock_dot'] * 0.4)))
         for ep in range(int(episodes)):
-            env = StoryboardUnitEnv(rules, dt=0.1, max_steps=40)
+            env = StoryboardUnitEnv(rules, dt=dt, max_steps=120)
             env.reset(int(seed) + ep)
-            hp0 = env.hp
-            for st in range(40):
-                incoming = 12.0 if st in (10, 25) else 0.0
-                timed = 1.0 if (st in (9, 10, 24, 25) and env.rng.random() < dodge_prob) else 0.0
-                _, rew, done, _, _ = env.step((0.5, 0.2, 1.0, incoming, timed))
+            ang = env.rng.uniform(-0.4, 0.4)
+            rk = {
+                'pos': [env.x - math.sin(ang) * 42.0, env.y - 2.0, env.z - math.cos(ang) * 42.0],
+                'dir': [math.sin(ang), 0.04, math.cos(ang)],
+                'speed': 14.0, 'max_speed': 34.0, 'accel': float(rules['accel']),
+                'turn_rate': float(rules['turn_rate']), 'hit_r': float(rules['hit_r']),
+                'break_lock_dot': float(rules['break_lock_dot']), 'age': 0.0, 'broken': False,
+            }
+            hit = False
+            for _ in range(120):
+                d_rk = math.sqrt((env.x - rk['pos'][0]) ** 2 + (env.y - rk['pos'][1]) ** 2 + (env.z - rk['pos'][2]) ** 2)
+                dodge = 1.0 if (d_rk < 14.0 and env.dodge_cd <= 0.0) else 0.0
+                _, rew, _, _, _ = env.step((0.85, 0.45, 1.0, 0.0, dodge))
                 total_reward += rew
-                if done:
+                st = _step_seeker(rk, (env.x, env.y, env.z), env.dodge_active > 0.0, dt)
+                if st == 'hit':
+                    hit = True
                     break
-            if env.hp == hp0:
+                if st == 'miss':
+                    break
+            if not hit:
                 evaded += 1
+            if rk['broken']:
+                broken_locks += 1
+        n = max(1, int(episodes))
         report[name] = {
             'episodes': int(episodes),
             'evaded': evaded,
-            'evasion_rate': round(evaded / max(1, int(episodes)), 3),
-            'mean_reward': round(total_reward / max(1, int(episodes)), 3),
+            'evasion_rate': round(evaded / n, 3),
+            'lock_break_rate': round(broken_locks / n, 3),
+            'mean_reward': round(total_reward / n, 3),
         }
     return report
 
