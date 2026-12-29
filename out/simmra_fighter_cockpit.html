@@ -201,6 +201,9 @@ window.spawnHomingRocket = function(origin, target, vfxMap, opts) {
   return r;
 };
 window._dodge = { activeUntil: 0, readyAt: 0, durMs: 450, cdMs: 3000 };
+window._boost = { activeUntil: 0, readyAt: 0, durMs: 1500, cdMs: 5000, mult: 1.65, fuel: 100 };
+window._triggerBoost = () => { const t = performance.now(), b = window._boost; if (t < b.readyAt || b.fuel <= 0) return false; b.activeUntil = t + b.durMs; b.readyAt = t + b.cdMs; b.fuel = Math.max(0, b.fuel - 6.75); return true; };
+addEventListener('keydown', e => { if (e.key === 'Shift' && !e.repeat) window._triggerBoost(); });
 window._applyRocketRules = (rk, m) => {
   if (!rk || !m) return rk;
   if (Number.isFinite(m.turn_rate)) rk.turnRate = m.turn_rate;
@@ -397,7 +400,7 @@ function _parseMech(it) {
   const m = { role: 'craft', domain: 'air', max_slope: 0.45, speed: 0.35, patrol: 'hoops', home_x: null, home_z: null, zone_r: 75, min_alt: 10, max_alt: 45, respawn_s: 6, group: 'default', react_group: '', react: '', react_r: 55, idle_sep: 22, chase_sep: 8, leash_r: 160, fire_r: 65, lock_s: 0.8, cooldown_s: 1.4, frag_r: 10, hp: 3, plume: '', plume_scale: 1 };
   txt.replace(/\b(role|domain|medium|patrol|react|plume)\s*[=:]\s*([A-Za-z_]+)/gi, (_, k, v) => { const lk = k.toLowerCase(), lv = v.toLowerCase(); if (lk === 'role') m.role = (lv === 'building' || lv === 'stationary') ? 'building' : 'craft'; else if (lk === 'domain' || lk === 'medium') m.domain = lv; else m[lk] = lv; });
   txt.replace(/\b(group|react_group)\s*[=:]\s*([A-Za-z0-9_-]+)/gi, (_, k, v) => { m[k.toLowerCase()] = v.toLowerCase(); });
-  txt.replace(/\b(max_slope|speed|home_x|home_z|zone_r|min_alt|max_alt|alt_min|alt_max|zone_x|zone_z|respawn_s|turn_rate|accel|hit_r|break_lock_dot|dodge_dur_s|dodge_cd_s|react_r|idle_sep|chase_sep|leash_r|fire_r|lock_s|cooldown_s|frag_r|hp|plume_scale)\s*[=:]\s*(-?[\d.]+)/gi, (_, k, v) => { const _am = { alt_min: 'min_alt', alt_max: 'max_alt', zone_x: 'home_x', zone_z: 'home_z' }; k = _am[k.toLowerCase()] || k;; const n = Number(v); if (Number.isFinite(n)) m[k.toLowerCase()] = n; });
+  txt.replace(/\b(max_slope|speed|home_x|home_z|zone_r|min_alt|max_alt|alt_min|alt_max|zone_x|zone_z|respawn_s|turn_rate|accel|hit_r|break_lock_dot|dodge_dur_s|dodge_cd_s|salvo_count|salvo_gap_s|boost_mult|boost_dur_s|boost_cd_s|fuel_max|fuel_burn_s|fuel_burn_boost|ammo_max|cargo_cap|aid_drop_r|react_r|idle_sep|chase_sep|leash_r|fire_r|lock_s|cooldown_s|frag_r|hp|plume_scale)\s*[=:]\s*(-?[\d.]+)/gi, (_, k, v) => { const _am = { alt_min: 'min_alt', alt_max: 'max_alt', zone_x: 'home_x', zone_z: 'home_z' }; k = _am[k.toLowerCase()] || k;; const n = Number(v); if (Number.isFinite(n)) m[k.toLowerCase()] = n; });
   m.speed = Math.max(0.02, m.speed); return m;
 }
 window._regAgent = (obj, it) => {

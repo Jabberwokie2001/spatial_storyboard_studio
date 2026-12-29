@@ -28,6 +28,11 @@ DEFAULT_RULES = {
     'ammo_max': 12,
     'cargo_cap': 2,
     'aid_drop_r': 18.0,
+    'pad_r': 14.0,
+    'refuel_rate': 25.0,
+    'village_x': 35.0,
+    'village_z': 25.0,
+    'village_decay_s': 0.8,
 }
 
 MISSILE_PRESETS = {
@@ -68,6 +73,12 @@ class StoryboardUnitEnv:
         self.respawn_timer = 0.0
         self.dodge_active = 0.0
         self.dodge_cd = 0.0
+        self.boost_active = 0.0
+        self.boost_cd = 0.0
+        self.fuel = float(r['fuel_max'])
+        self.ammo = int(r['ammo_max'])
+        self.cargo = int(r['cargo_cap'])
+        self.village_health = 100.0
         return self._obs(), {}
 
     def _obs(self):
@@ -109,8 +120,19 @@ class StoryboardUnitEnv:
             if self.hp <= 0.0:
                 self.respawn_timer = max(0.5, float(r['respawn_s']))
                 return self._obs(), reward - 1.0, self.steps >= self.max_steps, False, {'respawning': True}
+        boost_req = float(action[5]) > 0.5 if len(action) > 5 else False
+        drop_req = float(action[6]) > 0.5 if len(action) > 6 else False
+        self.boost_active = max(0.0, self.boost_active - self.dt)
+        self.boost_cd = max(0.0, self.boost_cd - self.dt)
+        if boost_req and self.boost_cd <= 0.0 and self.fuel > 0.0:
+            self.boost_active = max(0.1, float(r['boost_dur_s']))
+            self.boost_cd = max(self.boost_active, float(r['boost_cd_s']))
+        burn = float(r['fuel_burn_boost'] if self.boost_active > 0.0 else r['fuel_burn_s'])
+        thr_c = max(0.0, min(1.0, thr))
+        self.fuel = max(0.0, self.fuel - burn * thr_c * self.dt)
+        b_mult = float(r['boost_mult']) if (self.boost_active > 0.0 and self.fuel > 0.0) else (0.55 if self.fuel <= 0.0 else 1.0)
         self.yaw += max(-1.0, min(1.0, turn)) * 0.12
-        spd = float(r['speed']) * max(0.0, min(1.0, thr)) * 12.0 * self.dt
+        spd = float(r['speed']) * thr_c * b_mult * 12.0 * self.dt
         self.x += math.sin(self.yaw) * spd
         self.z += math.cos(self.yaw) * spd
         if r['domain'] == 'air':
@@ -118,7 +140,17 @@ class StoryboardUnitEnv:
             self.y = max(float(r['alt_min']), min(float(r['alt_max']), ny))
         dist = math.hypot(self.x - float(r['zone_x']), self.z - float(r['zone_z']))
         reward += 0.1 if dist <= float(r['zone_r']) else -0.2
-        return self._obs(), reward, self.steps >= self.max_steps, False, {'zone_dist': dist}
+        self.village_health = max(0.0, self.village_health - float(r['village_decay_s']) * self.dt)
+        if dist <= float(r['pad_r']) and thr_c <= 0.2:
+            self.fuel = min(float(r['fuel_max']), self.fuel + float(r['refuel_rate']) * self.dt)
+            self.ammo = int(r['ammo_max'])
+            self.cargo = int(r['cargo_cap'])
+        v_dist = math.hypot(self.x - float(r['village_x']), self.z - float(r['village_z']))
+        if drop_req and self.cargo > 0 and v_dist <= float(r['aid_drop_r']):
+            self.cargo -= 1
+            self.village_health = min(100.0, self.village_health + 25.0)
+            reward += 2.0
+        return self._obs(), reward, self.steps >= self.max_steps, False, {'zone_dist': dist, 'fuel': round(self.fuel, 2), 'village_health': round(self.village_health, 2)}
 
 def _step_seeker(rk, tgt, dodging, dt):
     tx, ty, tz = tgt
