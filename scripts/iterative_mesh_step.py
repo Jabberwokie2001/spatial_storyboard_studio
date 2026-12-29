@@ -255,11 +255,11 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
                 b.apply_translation(((gx - grid * 0.5) * step, (grid * 0.5 - gy) * step, 0.0))
                 boxes.append(b)
         mesh = trimesh.util.concatenate(boxes) if boxes else trimesh.creation.icosphere(subdivisions=2)
-        trimesh.smoothing.filter_laplacian(mesh, iterations=max(1, smooth_iters))
     else:
         mesh = trimesh.creation.icosphere(subdivisions=3)
     _is_param = pathlib.Path(prev_glb_rel).stem.startswith(('FLY_', 'NPC_')) if prev_glb_rel else False
-    if not _is_param:
+    _from_image = bool(src_p and src_p.is_file() and not (prev_p and prev_p.is_file()))
+    if not _is_param and not _from_image:
         mesh = _lint_weld_islands(mesh)
     if stage in ('auto', 'attachments'):
         mesh = _apply_secondary_attachments(mesh)

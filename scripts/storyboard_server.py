@@ -1,6 +1,6 @@
 import os as _os, pathlib as _pl
 STUDIO_ROOT = _pl.Path(_os.environ['STUDIO_ROOT']) if _os.environ.get('STUDIO_ROOT') else _pl.Path(__file__).resolve().parent.parent
-import pathlib
+import pathlib, re
 import base64, contextlib, http.server, json, os, socketserver, sys, time, urllib.parse, urllib.request
 import secrets as _sec_tok
 STUDIO_TOKEN = _sec_tok.token_urlsafe(24)
@@ -129,7 +129,7 @@ def _record_card_artifact(stem, rel, tool):
 
 def ask_ollama(model, prompt, images=None):
     url = 'http://127.0.0.1' + ':11434/api/generate'
-    payload = {'model': model, 'prompt': str(prompt) if images else _jit_context(prompt) + '\n' + str(prompt), 'stream': False}
+    payload = {'model': model, 'prompt': str(prompt), 'stream': False}
     if images:
         payload.update(images=images, think=False, format='json')
     data = json.dumps(payload).encode('utf-8')
@@ -367,7 +367,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             _pos = [float(v) for v in (_sref.get('position') or [0, 0, 0])[:3]]
             _sf = STUDIO_ROOT / 'ledgers' / 'storyboard_state.json'
             _db = json.loads(_sf.read_text(encoding='utf-8')) if _sf.exists() else {'active': 'default', 'projects': {'default': {'nodes': [], 'edges': []}}}
-            _pk = str(_db.get('active') or 'default')
+            _pk = str(body.get('project') or 'sky_mmo')
             _proj = _db.setdefault('projects', {}).setdefault(_pk, {'nodes': [], 'edges': []})
             _nds = _proj.setdefault('nodes', [])
             _nid = f'note_{int(time.time() * 1000) % 99999999}'
@@ -815,34 +815,6 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _is_npc = _req_tool == 'forge-npc'
                     _fam = next((k for k in ('cryo', 'desert', 'volcanic') if k in blob), 'cryo') if _is_npc else next((k for k in ('tech', 'ufo', 'bio') if k in blob), 'tech')
                     return self._json(410, {'ok': False, 'error': 'forge_removed'})
-                    _od = OUT / ('npc_out' if _is_npc else 'flyer_out')
-                    _od.mkdir(parents=True, exist_ok=True)
-                    _seed = str(int(time.time()) % 9999)
-                    _proc = _sp.run([_bl, '--background', '--python', _sc, '--', _fam, '8', _seed, str(_od)], capture_output=True, text=True, timeout=90)
-                    if _proc.returncode != 0:
-                        return self._json(500, {'ok': False, 'error': 'blender_forge_failed', 'detail': (_proc.stderr or '')[-240:]})
-                    import trimesh as _tm_fg
-                    from iterative_mesh_step import _render_iso_preview as _rip_fg
-                    _glbs = sorted(_od.rglob('*.glb'), key=lambda x: x.stat().st_mtime, reverse=True)[:8]
-                    _glbs.sort(key=lambda x: x.name)
-                    _bx, _by = int(nd.get('x', 100)), int(nd.get('y', 100))
-                    _cards = []
-                    for _idx, _gp in enumerate(_glbs):
-                        _grel = str(_gp.relative_to(OUT)).replace('\\', '/')
-                        _irel = f'storyboard_exports/{sid}_{_idx}_iso.png'
-                        try:
-                            _ld = _tm_fg.load(_gp, force='mesh')
-                            _ms = _ld if isinstance(_ld, _tm_fg.Trimesh) else _tm_fg.util.concatenate(_ld.dump())
-                            _rip_fg(_ms, OUT / _irel, amber=False)
-                            _ntris = int(len(_ms.faces))
-                        except Exception as _pe:
-                            sys.stderr.write(f'[forge preview] {type(_pe).__name__}: {_pe}\n')
-                            _irel, _ntris = '', 0
-                        _cards.append({'id': f'{sid}_{_idx}', 'x': _bx + (_idx % 4) * 290, 'y': _by + (_idx // 4) * 260, 't': _gp.stem, 'img': _irel, 'txt': f'GLB: {_grel} ({_ntris} tris, seed={_seed})', 'st': ''})
-                    if _cards:
-                        return self._json(200, {'ok': True, 'next_node': _cards[0], 'next_nodes': _cards})
-                    _nxt = {'id': sid, 'x': _bx + 310, 'y': _by, 't': f'Forged 8 {_fam} ({_seed})', 'img': '', 'txt': f'{_req_tool} family={_fam} seed={_seed}', 'st': ''}
-                    return self._json(200, {'ok': True, 'next_node': _nxt})
                 _prev_arg = _pm.group(1) if _pm else ''
                 if _req_tool == 'crop-right' and _img_arg:
                     _src_f = (OUT / _img_arg.split('?', 1)[0]).resolve()
@@ -935,13 +907,6 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 _is_npc = any(k in gp for k in ('npc', 'cryo', 'desert', 'volcanic')) and 'flyer' not in gp
                 _fam = next((k for k in ('cryo', 'desert', 'volcanic') if k in gp), 'cryo') if _is_npc else next((k for k in ('tech', 'ufo', 'bio') if k in gp), 'tech')
                 return self._json(410, {'ok': False, 'error': 'forge_removed'})
-                _od = str(ROOT / ('npc_out' if _is_npc else 'flyer_out'))
-                _proc = _sp.run([_bl, '--background', '--python', _sc, '--', _fam, '8', str(int(time.time()) % 9999), _od], capture_output=True, text=True, timeout=90)
-                if _proc.returncode != 0:
-                    return self._json(500, {'ok': False, 'error': 'blender_generation_failed', 'detail': (_proc.stderr or '')[-240:]})
-                _spngs = sorted(pathlib.Path(_od).rglob('*.png'), key=lambda x: x.stat().st_mtime, reverse=True)
-                _srel = (str(_spngs[0].relative_to(OUT)).replace('\\', '/') + f'?t={int(time.time())}') if _spngs else ''
-                return self._json(200, {'ok': True, 'cards': [{'title': f'Forged 8 {_fam} models', 'img': _srel, 'text': f'Blender generated 8 {_fam} GLBs via bottom bar prompt.'}]})
             pr = 'Concise architect. Context: ' + str(body.get('context', '')) + ' | Goal: ' + str(body.get('prompt', '')) + ' | Return ONLY a JSON array of 1 to 3 objects with keys title and text (under 240 chars each).'
             out = ask_ollama(md, pr)
             s, e = out.find('['), out.rfind(']')

@@ -33,8 +33,12 @@ def load_colored(path):
     """Load a GLB keeping each material's base color, so card previews show it."""
     out = []
     for g in trimesh.load(path, force='scene').dump():
+        textured = getattr(g.visual, 'kind', None) == 'texture' and g.visual.uv is not None
         color = getattr(getattr(g.visual, 'material', None), 'main_color', None)
-        if color is not None:
+        if textured:
+            sampled = trimesh.visual.ColorVisuals(g, vertex_colors=g.visual.to_color().vertex_colors)
+            g.visual = trimesh.visual.ColorVisuals(g, face_colors=sampled.face_colors)
+        elif color is not None:
             g.visual = trimesh.visual.ColorVisuals(g, face_colors=np.tile(color, (len(g.faces), 1)))
         out.append(g)
     return trimesh.util.concatenate(out)
