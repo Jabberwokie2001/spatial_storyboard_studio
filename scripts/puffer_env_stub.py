@@ -24,7 +24,10 @@ DEFAULT_RULES = {
     'boost_cd_s': 5.0,
     'fuel_max': 100.0,
     'fuel_burn_s': 1.2,
-    'fuel_burn_boost': 4.5,
+    'boost_energy_max': 100.0,
+    'boost_drain_s': 38.0,
+    'boost_regen_s': 18.0,
+    'boost_regen_delay_s': 1.2,
     'ammo_max': 12,
     'cargo_cap': 2,
     'aid_drop_r': 18.0,
@@ -75,6 +78,8 @@ class StoryboardUnitEnv:
         self.dodge_cd = 0.0
         self.boost_active = 0.0
         self.boost_cd = 0.0
+        self.boost_energy = float(r['boost_energy_max'])
+        self.boost_regen_wait = 0.0
         self.fuel = float(r['fuel_max'])
         self.ammo = int(r['ammo_max'])
         self.cargo = int(r['cargo_cap'])
@@ -124,13 +129,19 @@ class StoryboardUnitEnv:
         drop_req = float(action[6]) > 0.5 if len(action) > 6 else False
         self.boost_active = max(0.0, self.boost_active - self.dt)
         self.boost_cd = max(0.0, self.boost_cd - self.dt)
-        if boost_req and self.boost_cd <= 0.0 and self.fuel > 0.0:
+        if boost_req and self.boost_cd <= 0.0 and self.boost_energy >= 15.0:
             self.boost_active = max(0.1, float(r['boost_dur_s']))
             self.boost_cd = max(self.boost_active, float(r['boost_cd_s']))
-        burn = float(r['fuel_burn_boost'] if self.boost_active > 0.0 else r['fuel_burn_s'])
+        if self.boost_active > 0.0 and self.boost_energy > 0.0:
+            self.boost_energy = max(0.0, self.boost_energy - float(r['boost_drain_s']) * self.dt)
+            self.boost_regen_wait = float(r['boost_regen_delay_s'])
+        elif self.boost_regen_wait > 0.0:
+            self.boost_regen_wait = max(0.0, self.boost_regen_wait - self.dt)
+        else:
+            self.boost_energy = min(float(r['boost_energy_max']), self.boost_energy + float(r['boost_regen_s']) * self.dt)
         thr_c = max(0.0, min(1.0, thr))
-        self.fuel = max(0.0, self.fuel - burn * thr_c * self.dt)
-        b_mult = float(r['boost_mult']) if (self.boost_active > 0.0 and self.fuel > 0.0) else (0.55 if self.fuel <= 0.0 else 1.0)
+        self.fuel = max(0.0, self.fuel - float(r['fuel_burn_s']) * thr_c * self.dt)
+        b_mult = float(r['boost_mult']) if (self.boost_active > 0.0 and self.boost_energy > 0.0) else (0.55 if self.fuel <= 0.0 else 1.0)
         self.yaw += max(-1.0, min(1.0, turn)) * 0.12
         spd = float(r['speed']) * thr_c * b_mult * 12.0 * self.dt
         self.x += math.sin(self.yaw) * spd
