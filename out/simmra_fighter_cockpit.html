@@ -183,7 +183,7 @@ fetch("/api/placements" + (location.search || "")).then(r => r.ok ? r.json() : [
         g.scene.scale.setScalar(scVal);
 
         g.scene.traverse(ch => { if (ch.isMesh && ch.material) { (Array.isArray(ch.material) ? ch.material : [ch.material]).forEach(mt => { if (typeof mt.metalness === 'number') mt.metalness = Math.min(mt.metalness, 0.2); if (typeof mt.roughness === 'number') mt.roughness = Math.max(mt.roughness, 0.55); mt.needsUpdate = true; }); } if (ch.isMesh && ch.geometry && ch.geometry.attributes && ch.geometry.attributes.color) { const ms = Array.isArray(ch.material) ? ch.material : [ch.material]; ms.forEach(mt => { if (mt) { mt.vertexColors = true; mt.needsUpdate = true; } }); } });
-        placeGrp.add(g.scene); if (g.animations && g.animations.length) { window._mixers = window._mixers || []; const mx = new THREE.AnimationMixer(g.scene); mx.clipAction(g.animations[0]).play(); window._mixers.push(mx); } if (window._regAgent) window._regAgent(g.scene, it);
+        placeGrp.add(g.scene); if (typeof window._registerSeqFrame === 'function' && it) { const _rb = (Array.isArray(it.rules) ? it.rules.join(' ') : String(it.rules || '')) + ' ' + String(it.name || ''); const _sg = _rb.match(/\bseq_group\s*[=:]\s*([A-Za-z0-9_-]+)/i); const _si = _rb.match(/\bseq(?:_idx|_)\s*[=:]?\s*(\d+)/i); if (_sg && _si) { g.scene.visible = false; window._registerSeqFrame(_sg[1], Number(_si[1]), g.scene); } } if (g.animations && g.animations.length) { window._mixers = window._mixers || []; const mx = new THREE.AnimationMixer(g.scene); mx.clipAction(g.animations[0]).play(); window._mixers.push(mx); } if (window._regAgent) window._regAgent(g.scene, it);
 
       }, undefined, () => {});
 
