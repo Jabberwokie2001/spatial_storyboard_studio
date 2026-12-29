@@ -16,7 +16,7 @@ Built for game asset workflows (2D concept sheets, 8-direction pre-rendered spri
 See [USER_GUIDE.md](USER_GUIDE.md) for a newcomer walkthrough of the Canvas, Diorama, and Three.js Cockpit views, controls, and optional dependencies.
 
 ## End-to-End Asset Workflow
-1. Spawn a seeded 8-asset sheet from the top **Spawn** control (`Spawn: Flyer 8-pack` or `Spawn: NPC 8-pack`), which runs `scripts/flyer_forge.py` or `scripts/npc_forge.py` headless in Blender and saves the sheet PNG and `.glb` meshes under `out/flyer_out/` or `out/npc_out/`.
+1. Upload or slice 2D asset sheets into per-card PNGs, then run `Prep` and `trellis` (or `blender-freeform`) to generate `.glb` meshes.
 2. Click **Slice 4x2** on `flyer_tech_sheet.png` or `npc_cryo_sheet.png` to split the sheet into 8 individual cards mapped to their matching `.glb` paths.
 3. Select a card operation (`auto`, `trellis` (offline image-to-3D via `C:\tools\trellis_to_glb.py` with optional `max_tris` Open3D quadric decimation), `blender-freeform` — which reads attached 2D seed images via `scripts/seed_brief.py` for dominant RGB palette, bounds, and JSON part briefs — `uv-project`, `sprite-8dir` (`320x320` headless Blender EEVEE turntable views via `scripts/blender_8dir_render.py`), `bake-8dir` (normal-weighted 8-view bake via `scripts/bake_8dir_to_glb.py`), `stencil-lock`, `crop-right`, `cleanup`, `attachments`, `zones`, or `amber-zones`) and run **Agent Step** (AST-allowlisted before Blender execution; unresolved failures log to `out/inbox/failed/<sid>.json`).
 4. Run **Best Ball** to evaluate candidate lanes against `_quality_gate` (triangle budget, flatness, degenerate/duplicate faces, finite normals, and `min_iou=0.35` on pitched `elev_rad=0.45` `visual_hull` strips), then promote the winner.
@@ -39,7 +39,7 @@ This tool is built to stay calm, legible, and forgiving during long creative ses
 - **Plain error reporting:** Failed steps surface error details directly on the card note instead of stalling silently.
 - **Comfortable workspace controls:** Resizable drawers, adjustable opacity, `:focus-visible` outlines, `aria-label` attributes, and inline inputs support varied setups without forced pop-up dialogs.
 
-- **Compute & token efficiency:** Favor reusable offline recipes (`flyer_forge.py`, `npc_forge.py`, `llm_vocab.py`), small local models, and 2D sheet slicing before spending extra inference or GPU cycles.
+- **Compute & token efficiency:** Favor reusable offline recipes (`llm_vocab.py`), small local models, and 2D sheet slicing before spending extra inference or GPU cycles.
 - **Human-in-the-loop pacing:** Keep deliberate checkpoints between steps so exploration stays legible, fast to fail softly, and easy to steer.
 - **Shared openly (`MIT`):** Published so others can reuse the scaffolding, customize visual assets and worlds at low cost, and build from working pieces instead of starting over—be safe and have fun.
 

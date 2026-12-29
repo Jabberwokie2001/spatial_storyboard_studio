@@ -5,7 +5,7 @@
 - **NumPy** (`numpy==2.5.5`): Vectorized silhouette masks, elevation-pitched projection math (`elev_rad = 0.45`), and mesh metrics.
 - **Trimesh** (`trimesh==5.2.5`): GLB loading/export, bounding-box checks, connected-component counts, and degenerate/duplicate face validation.
 - **SciPy** (`scipy==1.18.1`): Scientific and spatial support utilities.
-- **Blender** (`bpy` / `bmesh`): Headless procedural asset generation (`flyer_forge.py`, `npc_forge.py`) and AST-validated freeform script execution.
+- **Blender** (`bpy` / `bmesh`): Headless mesh utilities and AST-validated freeform script execution.
 
 - **Three.js & GLTFLoader** (MIT, bundled under `out/assets/vendor/`): WebGL scene rendering, instanced foliage, and glTF/GLB loading in `out/simmra_fighter_cockpit.html`.
 - **Microsoft TRELLIS** (optional external installation invoked via `TRELLIS_PYTHON` / `TRELLIS_SCRIPT`; not bundled in this repository): single-image-to-3D `.glb` generation; verify the license terms of any externally installed repository or model weights before redistribution.
