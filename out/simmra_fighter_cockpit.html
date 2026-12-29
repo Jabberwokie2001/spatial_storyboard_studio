@@ -28,7 +28,22 @@ const dl = new THREE.DirectionalLight(0xfff1d6, 1.25); dl.position.set(55, 68, 3
 
 const gridH = new THREE.GridHelper(640, 64, 0x0ea5e9, 0x0c4a6e); gridH.visible = false; sc.add(gridH);
 let _tAmp = 1.0;
-const _th = (x, z) => (Math.sin(x * 0.014) * Math.cos(z * 0.014) * 14 + Math.sin((x + z) * 0.032) * 4) * _tAmp - 4;
+window._hmap = null;
+(() => {
+  const m = (new URLSearchParams(location.search).get('map') || new URLSearchParams(location.search).get('sector') || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
+  if (!m || m === 'default') return;
+  try { const x = new XMLHttpRequest(); x.open('GET', 'assets/heightmaps/' + m + '.json', false); x.send(null); if (x.status === 200) window._hmap = JSON.parse(x.responseText); } catch (_) {}
+})();
+const _hmapSample = (x, z) => {
+  const hm = window._hmap; if (!hm || !Array.isArray(hm.heights) || !hm.size) return null;
+  const n = hm.size, span = hm.span || 960;
+  const u = Math.max(0, Math.min(n - 1.001, ((x / span) + 0.5) * (n - 1)));
+  const v = Math.max(0, Math.min(n - 1.001, ((z / span) + 0.5) * (n - 1)));
+  const i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0;
+  const h = (i, j) => Number(hm.heights[j * n + i]) || 0;
+  return (h(i0, j0) * (1 - fu) + h(i0 + 1, j0) * fu) * (1 - fv) + (h(i0, j0 + 1) * (1 - fu) + h(i0 + 1, j0 + 1) * fu) * fv;
+};
+const _th = (x, z) => { const s = _hmapSample(x, z); return s !== null ? s : (Math.sin(x * 0.014) * Math.cos(z * 0.014) * 14 + Math.sin((x + z) * 0.032) * 4) * _tAmp - 4; };
 const _tGeo = new THREE.PlaneGeometry(960, 960, 96, 96); _tGeo.rotateX(-Math.PI / 2);
 const _pos = _tGeo.attributes.position, _cols = [];
 for (let i = 0; i < _pos.count; i++) {
