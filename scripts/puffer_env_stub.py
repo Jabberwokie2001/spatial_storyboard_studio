@@ -17,6 +17,17 @@ DEFAULT_RULES = {
     'break_lock_dot': 0.35,
     'dodge_dur_s': 0.45,
     'dodge_cd_s': 3.0,
+    'salvo_count': 1,
+    'salvo_gap_s': 0.65,
+    'boost_mult': 1.65,
+    'boost_dur_s': 1.5,
+    'boost_cd_s': 5.0,
+    'fuel_max': 100.0,
+    'fuel_burn_s': 1.2,
+    'fuel_burn_boost': 4.5,
+    'ammo_max': 12,
+    'cargo_cap': 2,
+    'aid_drop_r': 18.0,
 }
 
 MISSILE_PRESETS = {
@@ -197,6 +208,8 @@ def search_missile_archetypes(target_bands=None, episodes=24, seed=1):
             accel=round(rng.uniform(6.0, 26.0), 1),
             hit_r=round(rng.uniform(2.6, 5.4), 2),
             break_lock_dot=round(rng.uniform(0.10, 0.50), 2),
+            salvo_count=rng.choice([1, 2, 3]),
+            salvo_gap_s=round(rng.uniform(0.45, 1.15), 2),
         )
         evaded = 0
         dt = 0.05
@@ -211,24 +224,28 @@ def search_missile_archetypes(target_bands=None, episodes=24, seed=1):
                 'turn_rate': cand['turn_rate'], 'hit_r': cand['hit_r'],
                 'break_lock_dot': cand['break_lock_dot'], 'age': 0.0, 'broken': False,
             }
+            salvo = [dict(rk, delay=j * cand['salvo_gap_s']) for j in range(int(cand['salvo_count']))]
             hit = False
-            for _ in range(120):
-                d_rk = math.sqrt((env.x - rk['pos'][0]) ** 2 + (env.y - rk['pos'][1]) ** 2 + (env.z - rk['pos'][2]) ** 2)
-                tti = d_rk / max(1.0, rk['speed'])
-                dodge = 1.0 if (tti < 0.40 and env.dodge_cd <= 0.0) else 0.0
-                env.step((0.85, 0.45, 1.0, 0.0, dodge))
-                st = _step_seeker(rk, (env.x, env.y, env.z), env.dodge_active > 0.0, dt)
-                if st == 'hit':
-                    hit = True
+            for step_i in range(120):
+                t_now = step_i * dt
+                active = [m for m in salvo if t_now >= m['delay'] and m['age'] < 6.0]
+                if not active and all(t_now >= m['delay'] for m in salvo):
                     break
-                if st == 'miss':
+                min_tti = min((math.sqrt((env.x - m['pos'][0]) ** 2 + (env.y - m['pos'][1]) ** 2 + (env.z - m['pos'][2]) ** 2) / max(1.0, m['speed']) for m in active), default=9.9)
+                dodge = 1.0 if (min_tti < 0.40 and env.dodge_cd <= 0.0) else 0.0
+                env.step((0.85, 0.45, 1.0, 0.0, dodge))
+                for m in active:
+                    if _step_seeker(m, (env.x, env.y, env.z), env.dodge_active > 0.0, dt) == 'hit':
+                        hit = True
+                        break
+                if hit:
                     break
             if not hit:
                 evaded += 1
         rate = round(evaded / max(1, int(episodes)), 3)
         for bname, (lo, hi) in bands.items():
             if bname not in found and lo <= rate <= hi:
-                keys = ('domain', 'speed', 'turn_rate', 'accel', 'hit_r', 'break_lock_dot', 'dodge_dur_s', 'dodge_cd_s')
+                keys = ('domain', 'speed', 'turn_rate', 'accel', 'hit_r', 'break_lock_dot', 'dodge_dur_s', 'dodge_cd_s', 'salvo_count', 'salvo_gap_s')
                 found[bname] = {
                     'evasion_rate': rate,
                     'card_line': 'role=craft ' + ' '.join(f'{k}={cand[k]}' for k in keys),
