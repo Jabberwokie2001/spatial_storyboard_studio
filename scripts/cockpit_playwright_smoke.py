@@ -3,7 +3,7 @@ from playwright.sync_api import sync_playwright
 
 SECTORS = ('default', 'neon_viaduct', 'chester_ns')
 
-def run_smoke(base_url='http://127.0.0.1:8765', project='sky_mmo'):
+def run_smoke(base_url='http://127.0.0.1:8091', project='sky_mmo'):
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
         page = browser.new_page()
@@ -28,4 +28,4 @@ def run_smoke(base_url='http://127.0.0.1:8765', project='sky_mmo'):
         browser.close()
 
 if __name__ == '__main__':
-    run_smoke(sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8765')
+    run_smoke(sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8091')
