@@ -19,7 +19,7 @@ window._spawnBolt = function(ag, tgt) {
 };
 window._stepFx = function(cam) {
   for (const b of window._fxBolts) { if (b.life <= 0) continue; b.life--; b.m.position.x += b.vx; b.m.position.y += b.vy; b.m.position.z += b.vz;
-    for (const ag of (window._agents || [])) { if (ag === b.owner || ag.respawn > 0 || ag.mech.role === 'building') continue; if (ag.obj.position.distanceTo(b.m.position) <= b.fragR) { b.life = 0; ag.hp = Math.max(0, ag.hp - 1); window._spawnFrag(b.m.position, cam); if (ag.hp === 0) { ag.mode = 'frag'; ag.respawn = 180; ag.obj.visible = false; } break; } }
+    for (const ag of (window._agents || [])) { if (ag === b.owner || ag.respawn > 0 || ag.mech.role === 'building') continue; if (ag.obj.position.distanceTo(b.m.position) <= b.fragR) { b.life = 0; const om = (b.owner && b.owner.mech) || {}, tm = ag.mech || {}; const hitOk = tm.ac ? ((1 + Math.floor(Math.random() * 20) + (Number(om.atk_bonus) || 0)) >= Number(tm.ac)) : true; if (hitOk) { const dmg = Math.max(1, Number(om.dmg) || 1); ag.hp = Math.max(0, ag.hp - dmg); if (om.fx_seq) window._spawnSeqBurst(om.fx_seq, b.m.position); window._spawnFrag(b.m.position, cam); if (ag.hp === 0) { if (tm.death_seq) window._spawnSeqBurst(tm.death_seq, ag.obj.position); ag.mode = 'frag'; ag.respawn = 180; ag.obj.visible = false; } } break; } }
     if (b.life <= 0) b.m.visible = false; }
   for (const sp of window._fxSparks) { if (sp.life <= 0) continue; sp.life--; sp.m.position.x += sp.vx; sp.m.position.y += sp.vy; sp.m.position.z += sp.vz; if (sp.life <= 0) sp.m.visible = false; }
   for (const rg of window._fxRings) { if (rg.life <= 0) continue; rg.life--; rg.m.scale.setScalar(1 + (rg.maxL - rg.life) * 0.22); rg.m.lookAt(cam.position); if (rg.life <= 0) rg.m.visible = false; }
@@ -119,4 +119,26 @@ window._spawnRichTrees = function(sc, thFn) {
     u.scale.setScalar(0.8 + (i % 5) * 0.14); grp.add(u);
   }
   sc.add(grp);
+};
+
+window._fxSeqs = window._fxSeqs || {}; window._fxSeqLive = [];
+window._registerSeqFrame = function(name, idx, obj) {
+  if (!name || !obj) return;
+  obj.traverse(ch => { if (ch.isMesh) ch.material = new THREE.MeshBasicMaterial({ color: idx <= 1 ? 0xfef08a : (idx === 2 ? 0xfb923c : 0xea580c), transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }); });
+  const arr = (window._fxSeqs[name] = window._fxSeqs[name] || []); arr[Math.max(0, (idx | 0) - 1)] = obj;
+};
+window._spawnSeqBurst = function(name, pos) {
+  const frames = (window._fxSeqs[name] || []).filter(Boolean); if (!frames.length || !frames[0].parent) return;
+  const clones = frames.map(f => { const c = f.clone(); c.visible = false; c.position.copy(pos); c.rotation.set(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28); f.parent.add(c); return c; });
+  window._fxSeqLive.push({ clones, tick: 0, step: 4 });
+};
+const _baseStepFx = window._stepFx;
+window._stepFx = function(cam) {
+  _baseStepFx(cam);
+  for (let i = window._fxSeqLive.length - 1; i >= 0; i--) {
+    const fx = window._fxSeqLive[i], fi = Math.floor(fx.tick / fx.step);
+    fx.clones.forEach((c, idx) => { c.visible = idx === fi; if (c.visible) c.scale.setScalar(0.75 + fi * 0.35); });
+    fx.tick++;
+    if (fi >= fx.clones.length) { fx.clones.forEach(c => { if (c.parent) c.parent.remove(c); }); window._fxSeqLive.splice(i, 1); }
+  }
 };
