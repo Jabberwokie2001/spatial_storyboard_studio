@@ -212,12 +212,20 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
         if u.path == '/api/state':
             proj = urllib.parse.parse_qs(u.query).get('project', ['sky_mmo'])[0]
             return self._json(200, {'project': proj, 'state': load_db().get('projects', {}).get(proj)})
+        def _env_ledger_file(_stem, _pr, _mp):
+            _spr = re.sub(r'[^a-zA-Z0-9_-]+', '_', str(_pr or 'sky_mmo')).strip('_') or 'sky_mmo'
+            _smp = re.sub(r'[^a-zA-Z0-9_-]+', '_', str(_mp or '')).strip('_')
+            if _spr == 'sky_mmo' and not _smp:
+                return STUDIO_ROOT / 'ledgers' / f'sky_mmo_{_stem}.json'
+            return STUDIO_ROOT / 'ledgers' / (f'{_spr}__{_smp}_{_stem}.json' if _smp else f'{_spr}_{_stem}.json')
         if u.path == '/api/environment':
-            _ef = STUDIO_ROOT / 'ledgers' / 'sky_mmo_environment.json'
+            _qs = urllib.parse.parse_qs(u.query)
+            _ef = _env_ledger_file('environment', _qs.get('project', ['sky_mmo'])[0], (_qs.get('map') or _qs.get('sector') or [''])[0])
             _def_env = {'water_level': -0.6, 'lighting': 'day', 'weather': 'clear', 'terrain_amplitude': 1.0}
             return self._json(200, json.loads(_ef.read_text(encoding='utf-8')) if _ef.exists() else _def_env)
         if u.path == '/api/placements':
-            f = STUDIO_ROOT / 'ledgers' / 'sky_mmo_scene_placements.json'
+            _qs = urllib.parse.parse_qs(u.query)
+            f = _env_ledger_file('scene_placements', _qs.get('project', ['sky_mmo'])[0], (_qs.get('map') or _qs.get('sector') or [''])[0])
             return self._json(200, {'items': json.loads(f.read_text(encoding='utf-8')) if f.exists() else None})
         if u.path == '/api/queue':
             import sys as _sys_q
@@ -337,7 +345,9 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             if _wt not in ('clear', 'overcast', 'rain', 'snow'):
                 _wt = 'clear'
             _env_obj = {'water_level': max(-20.0, min(40.0, float(body.get('water_level', -0.6)))), 'lighting': _lt, 'weather': _wt, 'terrain_amplitude': max(0.3, min(2.2, float(body.get('terrain_amplitude', 1.0))))}
-            _ef = STUDIO_ROOT / 'ledgers' / 'sky_mmo_environment.json'
+            _spr = re.sub(r'[^a-zA-Z0-9_-]+', '_', str(body.get('project') or 'sky_mmo')).strip('_') or 'sky_mmo'
+            _smp = re.sub(r'[^a-zA-Z0-9_-]+', '_', str(body.get('map') or body.get('sector') or '')).strip('_')
+            _ef = STUDIO_ROOT / 'ledgers' / ('sky_mmo_environment.json' if (_spr == 'sky_mmo' and not _smp) else (f'{_spr}__{_smp}_environment.json' if _smp else f'{_spr}_environment.json'))
             _ef.parent.mkdir(parents=True, exist_ok=True)
             _ef.write_text(json.dumps(_env_obj, indent=2) + '\n', encoding='utf-8')
             return self._json(200, {'ok': True, **_env_obj})
@@ -379,7 +389,9 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     **{k: str(it.get(k) or '')[:200] for k in ('sector', 'name', 'kind', 'model', 'sprite8')},
                     'rules': [str(r)[:400] for r in (it.get('rules') or [])][:12],
                 })
-            out_p = STUDIO_ROOT / 'ledgers' / 'sky_mmo_scene_placements.json'
+            _spr = re.sub(r'[^a-zA-Z0-9_-]+', '_', str(body.get('project') or 'sky_mmo')).strip('_') or 'sky_mmo'
+            _smp = re.sub(r'[^a-zA-Z0-9_-]+', '_', str(body.get('map') or body.get('sector') or '')).strip('_')
+            out_p = STUDIO_ROOT / 'ledgers' / ('sky_mmo_scene_placements.json' if (_spr == 'sky_mmo' and not _smp) else (f'{_spr}__{_smp}_scene_placements.json' if _smp else f'{_spr}_scene_placements.json'))
             out_p.parent.mkdir(parents=True, exist_ok=True)
             _prev = json.loads(out_p.read_text(encoding='utf-8')) if out_p.exists() else []
             _merged = {str(x.get('id')): x for x in (_prev if isinstance(_prev, list) else []) if isinstance(x, dict) and x.get('id') is not None}
