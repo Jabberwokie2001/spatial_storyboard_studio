@@ -267,6 +267,13 @@ class StudioInvariantTests(unittest.TestCase):
             self.assertGreater(refs, 0, f'orphaned script: {py.name}')
 
 
+    def test_boundary_edge_tuples_wrapper(self):
+        test_boundary_edge_tuples_and_ledgers()
+
+    def test_puffer_env_stub_wrapper(self):
+        test_puffer_env_stub_reset_step_respawn()
+
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent
