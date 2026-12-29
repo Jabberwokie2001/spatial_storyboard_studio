@@ -16,15 +16,15 @@ const CITIES = {"ottawa": [{"x": -56, "z": -35, "w": 6, "d": 6, "h": 10}, {"x": 
 
 let px = 0, py = 18, pz = 28, gatesHit = 0;
 
-const sc = new THREE.Scene(); sc.background = new THREE.Color(0x9ec5e8); sc.fog = new THREE.FogExp2(0x9ec5e8, 0.0022);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x6b9bc3); sc.fog = new THREE.FogExp2(0x7ca7c9, 0.0026);
 
 const cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.5, 2400);
 
 const ren = new THREE.WebGLRenderer({ antialias: true }); ren.setSize(innerWidth, innerHeight); document.body.appendChild(ren.domElement);
 
-sc.add(new THREE.AmbientLight(0xe2e8f0, 1.0)); sc.add(new THREE.HemisphereLight(0xf0f7ff, 0x475569, 1.35));
+sc.add(new THREE.AmbientLight(0xcbd5e1, 0.28)); sc.add(new THREE.HemisphereLight(0xdbeafe, 0x243447, 0.85));
 
-const dl = new THREE.DirectionalLight(0xffffff, 0.95); dl.position.set(40, 80, 30); sc.add(dl);
+const dl = new THREE.DirectionalLight(0xfff1d6, 1.25); dl.position.set(55, 68, 34); sc.add(dl);
 
 const gridH = new THREE.GridHelper(640, 64, 0x0ea5e9, 0x0c4a6e); gridH.visible = false; sc.add(gridH);
 let _tAmp = 1.0;
@@ -514,7 +514,7 @@ addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && 
   mkW('Water+', () => { if (typeof _wat !== 'undefined') _wat.position.y += 0.8; });
   mkW('Water-', () => { if (typeof _wat !== 'undefined') _wat.position.y -= 0.8; });
   window._envLight = 'day';
-  function _applyLight(nm) { window._envLight = nm; const cfg = nm === 'dusk' ? [0xd97757, 0.55] : (nm === 'moon' ? [0x1e293b, 0.42] : (nm === 'night' ? [0x070d1d, 0.25] : [0x9ec5e8, 0.95])); sc.background.setHex(cfg[0]); sc.fog.color.setHex(cfg[0]); dl.intensity = cfg[1]; }
+  function _applyLight(nm) { window._envLight = nm; const cfg = nm === 'dusk' ? [0xd97757, 0.55] : (nm === 'moon' ? [0x1e293b, 0.42] : (nm === 'night' ? [0x070d1d, 0.25] : [0x6b9bc3, 1.25])); sc.background.setHex(cfg[0]); sc.fog.color.setHex(cfg[0]); dl.intensity = cfg[1]; }
   mkW('Day', () => _applyLight('day'));
   mkW('Dusk', () => _applyLight('dusk'));
   mkW('Night', () => _applyLight('night'));
@@ -523,7 +523,7 @@ addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && 
   mkW('Rain', () => { window._weather = 'rain'; });
   mkW('Snow', () => { window._weather = 'snow'; });
   mkW('Clear', () => { window._weather = 'clear'; });
-  fetch('/api/environment').then(r => r.ok ? r.json() : null).then(ev => { if (!ev) return; if (typeof _wat !== 'undefined' && Number.isFinite(Number(ev.water_level))) _wat.position.y = Number(ev.water_level); if (ev.lighting) _applyLight(String(ev.lighting)); if (ev.weather) window._weather = String(ev.weather); if (Number.isFinite(Number(ev.terrain_amplitude))) { _tAmp = Number(ev.terrain_amplitude); tSl.value = String(_tAmp); tSl.oninput(); } }).catch(() => {});
+  fetch('/api/environment'+location.search).then(r => r.ok ? r.json() : null).then(ev => { if (!ev) return; if (typeof _wat !== 'undefined' && Number.isFinite(Number(ev.water_level))) _wat.position.y = Number(ev.water_level); if (ev.lighting) _applyLight(String(ev.lighting)); if (ev.weather) window._weather = String(ev.weather); if (Number.isFinite(Number(ev.terrain_amplitude))) { _tAmp = Number(ev.terrain_amplitude); tSl.value = String(_tAmp); tSl.oninput(); } }).catch(() => {});
   mkW('Scale+', () => { if (window._selObj) { window._selObj.scale.multiplyScalar(1.2); updHud(); } });
   mkW('Scale-', () => { if (window._selObj) { window._selObj.scale.multiplyScalar(0.83); updHud(); } });
   mkW('Up+', () => { if (window._selObj) { window._selObj.position.y += 2; updHud(); } });

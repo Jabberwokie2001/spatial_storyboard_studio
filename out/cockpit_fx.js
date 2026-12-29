@@ -75,12 +75,29 @@ window._spawnRichTrees = function(sc, thFn) {
   if (window._richTreesDone || !sc || typeof thFn !== 'function') return;
   window._richTreesDone = true;
   const makeFoliageTex = (base, hi, dk) => {
-    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
     const cx = cv.getContext('2d');
-    for (let i = 0; i < 42; i++) {
-      cx.fillStyle = i % 3 === 0 ? hi : (i % 3 === 1 ? base : dk);
-      const ang = i * 2.399, r = 6 + (i % 7) * 2.8;
-      cx.beginPath(); cx.arc(32 + Math.cos(ang) * r, 32 + Math.sin(ang) * r, 5 + (i % 4) * 2, 0, Math.PI * 2); cx.fill();
+    cx.strokeStyle = 'rgba(58,42,32,0.85)'; cx.lineWidth = 4; cx.lineCap = 'round';
+    for (let b = 0; b < 5; b++) {
+      const ba = -Math.PI * 0.5 + (b - 2) * 0.52;
+      cx.beginPath(); cx.moveTo(128, 224); cx.lineTo(128 + Math.cos(ba) * 112, 168 + Math.sin(ba) * 96); cx.stroke();
+    }
+    const drawLeaf = (x, y, a, len, wid, col) => {
+      cx.save(); cx.translate(x, y); cx.rotate(a); cx.fillStyle = col;
+      cx.beginPath(); cx.moveTo(0, 0);
+      cx.quadraticCurveTo(len * 0.45, -wid, len, 0);
+      cx.quadraticCurveTo(len * 0.45, wid, 0, 0);
+      cx.fill(); cx.restore();
+    };
+    for (let layer = 0; layer < 3; layer++) {
+      const col = layer === 0 ? dk : (layer === 1 ? base : hi);
+      const cnt = layer === 0 ? 34 : (layer === 1 ? 38 : 26);
+      for (let i = 0; i < cnt; i++) {
+        const ang = i * 2.39996 + layer * 0.6;
+        const rad = (layer === 0 ? 12 : (layer === 1 ? 26 : 42)) + ((i * 19) % 62);
+        const lx = 128 + Math.cos(ang) * rad, ly = 132 + Math.sin(ang) * rad * 0.86 - layer * 10;
+        drawLeaf(lx, ly, ang + ((i % 5) - 2) * 0.18, 24 - layer * 3 + (i % 4) * 3, 9 + (i % 3) * 2, col);
+      }
     }
     const tx = new THREE.CanvasTexture(cv); tx.needsUpdate = true; return tx;
   };
