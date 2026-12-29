@@ -179,6 +179,64 @@ def benchmark_evasion(episodes=40, seed=1):
     return report
 
 
+def search_missile_archetypes(target_bands=None, episodes=24, seed=1):
+    bands = target_bands or {
+        'heavy_flak': (0.70, 0.88),
+        'mid_tracker': (0.45, 0.68),
+        'tight_seeker': (0.18, 0.42),
+    }
+    rng = random.Random(int(seed))
+    found = {}
+    for _ in range(72):
+        if len(found) == len(bands):
+            break
+        cand = dict(
+            DEFAULT_RULES,
+            speed=round(rng.uniform(0.30, 0.65), 2),
+            turn_rate=round(rng.uniform(1.2, 6.2), 2),
+            accel=round(rng.uniform(6.0, 26.0), 1),
+            hit_r=round(rng.uniform(2.6, 5.4), 2),
+            break_lock_dot=round(rng.uniform(0.10, 0.50), 2),
+        )
+        evaded = 0
+        dt = 0.05
+        for ep in range(int(episodes)):
+            env = StoryboardUnitEnv(cand, dt=dt, max_steps=120)
+            env.reset(int(seed) + 100 + ep)
+            ang = env.rng.uniform(-0.4, 0.4)
+            rk = {
+                'pos': [env.x - math.sin(ang) * 42.0, env.y - 2.0, env.z - math.cos(ang) * 42.0],
+                'dir': [math.sin(ang), 0.04, math.cos(ang)],
+                'speed': 14.0, 'max_speed': 34.0, 'accel': cand['accel'],
+                'turn_rate': cand['turn_rate'], 'hit_r': cand['hit_r'],
+                'break_lock_dot': cand['break_lock_dot'], 'age': 0.0, 'broken': False,
+            }
+            hit = False
+            for _ in range(120):
+                d_rk = math.sqrt((env.x - rk['pos'][0]) ** 2 + (env.y - rk['pos'][1]) ** 2 + (env.z - rk['pos'][2]) ** 2)
+                tti = d_rk / max(1.0, rk['speed'])
+                dodge = 1.0 if (tti < 0.40 and env.dodge_cd <= 0.0) else 0.0
+                env.step((0.85, 0.45, 1.0, 0.0, dodge))
+                st = _step_seeker(rk, (env.x, env.y, env.z), env.dodge_active > 0.0, dt)
+                if st == 'hit':
+                    hit = True
+                    break
+                if st == 'miss':
+                    break
+            if not hit:
+                evaded += 1
+        rate = round(evaded / max(1, int(episodes)), 3)
+        for bname, (lo, hi) in bands.items():
+            if bname not in found and lo <= rate <= hi:
+                keys = ('domain', 'speed', 'turn_rate', 'accel', 'hit_r', 'break_lock_dot', 'dodge_dur_s', 'dodge_cd_s')
+                found[bname] = {
+                    'evasion_rate': rate,
+                    'card_line': 'role=craft ' + ' '.join(f'{k}={cand[k]}' for k in keys),
+                }
+                break
+    return found
+
+
 if __name__ == '__main__':
     import json
     print(json.dumps(benchmark_evasion(), indent=2))

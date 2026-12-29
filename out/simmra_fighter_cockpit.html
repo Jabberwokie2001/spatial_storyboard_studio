@@ -42,16 +42,19 @@ sc.add(new THREE.Mesh(_tGeo, new THREE.MeshStandardMaterial({ vertexColors: true
 const _wat = new THREE.Mesh(new THREE.PlaneGeometry(960, 960), new THREE.MeshStandardMaterial({ color: 0x2b6f94, roughness: 0.22, metalness: 0.1, transparent: true, opacity: 0.82 }));
 _wat.rotation.x = -Math.PI / 2; _wat.position.y = -0.6; sc.add(_wat);
 const _trM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.7, 5, 6), new THREE.MeshStandardMaterial({ color: 0x4e3926 }), 260);
-const _cnM = new THREE.InstancedMesh(new THREE.ConeGeometry(3.2, 9, 7), new THREE.MeshStandardMaterial({ color: 0x2b4d23, roughness: 0.9 }), 260);
+const _cnMat = new THREE.MeshStandardMaterial({ color: 0x2b4d23, roughness: 0.9, flatShading: true });
+const _cnM = new THREE.InstancedMesh(new THREE.ConeGeometry(3.4, 5.6, 7), _cnMat, 260);
+const _cnTopG = new THREE.ConeGeometry(2.3, 5.2, 7); _cnTopG.translate(0, 3.1, 0);
+const _cnTop = new THREE.InstancedMesh(_cnTopG, _cnMat, 260);
 const _dum = new THREE.Object3D(); let _ti = 0;
 for (let s = 1; s < 900 && _ti < 180; s++) {
   const tx = Math.sin(s * 12.9898) * 390, tz = Math.cos(s * 78.233) * 390;
   if (Math.abs(tx) < 46) continue; const ty = _th(tx, tz); if (ty < 0.8) continue;
   const scT = 0.85 + (s % 5) * 0.14;
   _dum.position.set(tx, ty + 2.5 * scT, tz); _dum.scale.setScalar(scT); _dum.updateMatrix(); _trM.setMatrixAt(_ti, _dum.matrix);
-  _dum.position.set(tx, ty + 7.5 * scT, tz); _dum.updateMatrix(); _cnM.setMatrixAt(_ti, _dum.matrix); _ti++;
+  _dum.position.set(tx, ty + 7.5 * scT, tz); _dum.updateMatrix(); _cnTop.setMatrixAt(i, _m); _cnM.setMatrixAt(_ti, _dum.matrix); _ti++;
 }
-_trM.count = _ti; _cnM.count = _ti; sc.add(_trM, _cnM);
+_trM.count = _ti; _cnM.count = _ti; sc.add(_trM, _cnM, _cnTop);
 
 const player = new THREE.Group(); player.rotation.order = "YXZ"; sc.add(player);
 
@@ -387,6 +390,7 @@ function _togDrw() { const open = _drw.style.display === 'none'; _drw.style.disp
 document.getElementById('drwBtn').onclick = _togDrw;
 addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'p') _togDrw(); });
 
+setTimeout(() => { if (window._spawnRichTrees && typeof _th === 'function') window._spawnRichTrees(sc, _th); }, 0);
 window._agents = []; window._dronesOn = true; window._selAgent = null;
 function _parseMech(it) {
   const txt = [it && it.t, it && it.name, it && it.txt].concat((it && it.rules) || []).join(' ');
@@ -414,7 +418,7 @@ window._stepAgents = () => {
   
   if (window._initFx) { window._initFx(sc); window._stepFx(cam); }
   if (window._initAtmosphere) { window._initAtmosphere(sc); window._stepAtmosphere(cam); }
-  if (window._spawnRichTrees) window._spawnRichTrees(sc, _th);
+  
   for (const ag of window._agents) {
     if (ag.mech.role === 'building') continue;
     const m = ag.mech, pos = ag.obj.position;
