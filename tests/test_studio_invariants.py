@@ -224,6 +224,30 @@ class StudioInvariantTests(unittest.TestCase):
         self.assertIn('e.metaKey || e.ctrlKey || e.altKey', src)
         self.assertIn('keys[keyName(e)] = false', src)
 
+    def test_http_save_routes_roundtrip(self):
+        import json, pathlib, socketserver, tempfile, threading, urllib.request
+        old_root = ss.STUDIO_ROOT
+        with tempfile.TemporaryDirectory() as td:
+            ss.STUDIO_ROOT = pathlib.Path(td)
+            (ss.STUDIO_ROOT / 'ledgers').mkdir()
+            srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), ss.StoryboardHandler)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            def call(path, body=None):
+                req = urllib.request.Request(f'http://127.0.0.1:{srv.server_address[1]}{path}', data=None if body is None else json.dumps(body).encode(), headers={'X-Studio-Token': ss.STUDIO_TOKEN})
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    return json.loads(r.read())
+            try:
+                call('/api/environment', {'project': 't', 'weather': 'rain'})
+                self.assertEqual(call('/api/environment?project=t')['weather'], 'rain')
+                call('/api/placements', {'project': 't', 'items': [{'id': 'a'}]})
+                self.assertEqual(call('/api/placements?project=t')['items'][0]['id'], 'a')
+                note = call('/api/notes/spatial', {'project': 't', 'text': 'hi'})
+                self.assertEqual(note['project'], 't')
+            finally:
+                srv.shutdown()
+                srv.server_close()
+                ss.STUDIO_ROOT = old_root
+
     def test_cards_manifest_and_prune_guard(self):
         import http.client, json, socketserver, threading
         stem = 'test_manifest_prune'

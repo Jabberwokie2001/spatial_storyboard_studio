@@ -14,4 +14,5 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: python -m py_compile scripts/storyboard_server.py scripts/best_ball_drafts.py scripts/iterative_mesh_step.py scripts/visual_hull_carver.py
+      - run: pip install ruff && ruff check --select F821 scripts tests
       - run: python tests/test_studio_invariants.py -v
