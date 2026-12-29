@@ -14,7 +14,7 @@ Spatial Storyboard Studio is an open-source local prototype connecting three vie
 | Border-median white-background `Prep` (`/api/image_prep`) | Yes | `pillow`, `numpy` (in `requirements.txt`) |
 | 100x100 Diorama tile editing, `localStorage` persistence, `/api/placements` publish | Yes | None |
 | Three.js cockpit flight with bundled `flyer_out/FLY_tech_*.glb` meshes | Yes | None (`three.min.js` and `GLTFLoader.js` are bundled) |
-| Headless `Spawn` 8-packs and `blender-freeform` mesh scripts | No | Local Blender install (`BLENDER_EXE`) |
+| Headless `blender-freeform` mesh scripts | No | Local Blender install (`BLENDER_EXE`) |
 | Local card synthesis and 2D vision briefs | No | Local Ollama server and models |
 | Offline image-to-3D (`trellis`) | No | Separate local `C:\tools\trellis_venv` + `C:\tools\trellis_to_glb.py` setup |
 
@@ -40,7 +40,7 @@ Spatial Storyboard Studio is an open-source local prototype connecting three vie
 ## 3D Extrusion, Refinement & Multi-View Baking
 - **Prep (`/api/image_prep`):** Cleans backgrounds and enhances contrast while keeping the original canvas framing and enforcing an `8%` minimum white border floor for downstream image-to-3D extraction.
 - **2D-to-3D mesh generation:** Run `trellis` (external image-to-3D via `TRELLIS_PYTHON` / `TRELLIS_SCRIPT` kept warm across batches by `scripts/trellis_batch.py --serve 300`, adapter contract in `scripts/trellis_stub_example.py`, optional `max_tris` decimation; static `.glb` outputs can also feed headless Blender for keyframe or armature animation export), `blender-freeform`, or `stencil-lock` to build `.glb` meshes.
-- **Texture & multi-view round-trip:** Run `uv-project` (`plane=top|side|front`) for single-plane projection, `sprite-8dir` to render 8 lit `320x320` headless Blender EEVEE views (`scripts/blender_8dir_render.py`), edit any view card in 2D, and run `bake-8dir` (`scripts/bake_8dir_to_glb.py`) to bake normal-weighted colors back onto the `.glb`.
+- **Texture & multi-view round-trip:** Run `sprite-8dir` to render 8 lit `320x320` headless Blender EEVEE views (`scripts/blender_8dir_render.py`), edit any view card in 2D, and run `bake-8dir` (`scripts/bake_8dir_to_glb.py`) to bake normal-weighted colors back onto the `.glb`.
 - **Per-card artifact folders:** Outputs under `out/cards/<stem>/` are tracked in `manifest.json` and inspected or pruned via `GET/POST /api/cards/manifest` (`X-Studio-Confirm: delete`).
 
 ## Declarative Mechanics Cards & Cockpit Controls
@@ -51,6 +51,6 @@ Spatial Storyboard Studio is an open-source local prototype connecting three vie
 ## Seed Asset Sourcing & Rights Note
 _Practical workflow note, not legal advice._
 - **Personal study vs. redistribution:** Local private exploration carries different constraints than publishing or selling a game or asset pack; verify rights on every input before distributing outputs (rules vary by jurisdiction, including Canada's *Copyright Act* fair-dealing provisions and U.S. fair-use factors).
-- **2D inputs derived into 3D:** Extruding or projecting a protected 2D image onto a `.glb` (via `trellis`, `uv-project`, or `bake-8dir`) does not automatically clear rights in the underlying work, especially when recognizable expression or pixel textures carry over. Original sketches, public-domain / CC0 sources, and explicitly licensed packs avoid that ambiguity.
+- **2D inputs derived into 3D:** Extruding or projecting a protected 2D image onto a `.glb` (via `trellis` or `bake-8dir`) does not automatically clear rights in the underlying work, especially when recognizable expression or pixel textures carry over. Original sketches, public-domain / CC0 sources, and explicitly licensed packs avoid that ambiguity.
 - **Provider folders instead of manual per-card tags:** Drop cloud downloads directly into `out/library/google_free/`, `out/library/chatgpt_free/`, or `out/library/grok_free/` (and keep own sketches or CC0 packs in separate folders such as `out/library/own/` or `out/library/cc0/`). The folder name records the source tier and the file timestamp records the date automatically, with downstream `Prep`, `uv-project`, `sprite-8dir`, and `bake-8dir` outputs tracing back to the seed card.
 - **Recorded terms checks (2026-12-26):** SpaceXSI Consumer Terms extract (`https://spacexsi.com`, updated Oct 27, 2026) retains user ownership of `User Content` while requiring permission/attribution per Brand Guidelines and allowing AI-generated disclosures (logged-in accounts include a training opt-out); pasted ChatGPT summary notes commercial output use on Free and paid tiers and prohibits representing AI output as human-generated. Re-check live provider terms before commercial distribution.

@@ -18,7 +18,7 @@ See [USER_GUIDE.md](USER_GUIDE.md) for a newcomer walkthrough of the Canvas, Dio
 ## End-to-End Asset Workflow
 1. Upload or slice 2D asset sheets into per-card PNGs, then run `Prep` and `trellis` (or `blender-freeform`) to generate `.glb` meshes.
 2. Click **Slice 4x2** on `flyer_tech_sheet.png` or `npc_cryo_sheet.png` to split the sheet into 8 individual cards mapped to their matching `.glb` paths.
-3. Select a card operation (`auto`, `trellis` (offline image-to-3D via `C:\tools\trellis_to_glb.py` with optional `max_tris` Open3D quadric decimation), `blender-freeform` — which reads attached 2D seed images via `scripts/seed_brief.py` for dominant RGB palette, bounds, and JSON part briefs — `uv-project`, `sprite-8dir` (`320x320` headless Blender EEVEE turntable views via `scripts/blender_8dir_render.py`), `bake-8dir` (normal-weighted 8-view bake via `scripts/bake_8dir_to_glb.py`), `stencil-lock`, `crop-right`, `cleanup`, `attachments`, `zones`, or `amber-zones`) and run **Agent Step** (AST-allowlisted before Blender execution; unresolved failures log to `out/inbox/failed/<sid>.json`).
+3. Select a card operation (`auto`, `trellis` (offline image-to-3D via `C:\tools\trellis_to_glb.py` with optional `max_tris` Open3D quadric decimation), `blender-freeform` — which reads attached 2D seed images via `scripts/seed_brief.py` for dominant RGB palette, bounds, and JSON part briefs — `sprite-8dir` (`320x320` headless Blender EEVEE turntable views via `scripts/blender_8dir_render.py`), `bake-8dir` (normal-weighted 8-view bake via `scripts/bake_8dir_to_glb.py`), `stencil-lock`, `cleanup`, `attachments`, `zones`, or `amber-zones`) and run **Agent Step** (AST-allowlisted before Blender execution; unresolved failures log to `out/inbox/failed/<sid>.json`).
 4. Run **Best Ball** to evaluate candidate lanes against `_quality_gate` (triangle budget, flatness, degenerate/duplicate faces, finite normals, and `min_iou=0.35` on pitched `elev_rad=0.45` `visual_hull` strips), then promote the winner.
 
 ## User Guide: Feature Intent & Input Paths
@@ -53,7 +53,7 @@ python tests/test_studio_invariants.py -v
 ```
 
 ## Per-Card Folders, Cockpit Controls & Third-Party Credits
-- **Per-card artifact folders:** `Prep`, `uv-project`, and `bake-8dir` write under `out/cards/<stem>/` with `manifest.json`, inspected and pruned via `GET/POST /api/cards/manifest`.
+- **Per-card artifact folders:** `Prep` and `bake-8dir` write under `out/cards/<stem>/` with `manifest.json`, inspected and pruned via `GET/POST /api/cards/manifest`.
 - **Three.js Cockpit (`out/simmra_fighter_cockpit.html`):** Procedural terrain/water/instanced trees, `P` world/asset editor (`Water+/-`, `Day/Dusk/Moon/Night`, `Overcast/Rain/Snow/Clear` weather persisted via `/api/environment`, terrain slider, `+Tree`, `X/Z/Yaw/Scale/Up/Dn`, `+Note`, `Save` to `POST /api/placements`), `D` autonomous group and combat behaviors driven by declarative card `key=value` fields (`role`, `domain`, `patrol`, `group`, `react_group`, `react`, `idle_sep`, `chase_sep`, `leash_r`, `fire_r`, `lock_s`, `cooldown_s`, `frag_r`, `hp`, `plume`) with pooled bolts/sparks/rings and target-side 3D lock-on reticles, click raycast inspection, and `M` performance readout.
 - **Third-party attributions:** See [REFERENCES.md](REFERENCES.md) for bundled Three.js/`GLTFLoader` and optional external dependencies (Blender, Ollama, Microsoft TRELLIS, and Open3D).
 
