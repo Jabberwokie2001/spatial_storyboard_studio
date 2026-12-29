@@ -658,5 +658,31 @@ sync();
   if (typeof state !== 'undefined' && Array.isArray(state.edges)) { let ef = false; state.edges = state.edges.map(e => { if (e && !Array.isArray(e) && e.a && e.b) { ef = true; return [e.a, e.b]; } return e; }).filter(e => Array.isArray(e) && e.length >= 2); if (ef && typeof save === 'function') save(); }
   window._refreshQueuePanel(false);
 })();
+
+(() => {
+  const st = document.createElement('style');
+  st.textContent = 'body.a11y-lg{font-size:14px}body.a11y-hc button,body.a11y-hc input,body.a11y-hc select{outline:2px solid #fde68a !important}body.a11y-rm *{transition:none !important;animation:none !important}';
+  document.head.appendChild(st);
+  const prefs = JSON.parse(localStorage.getItem('studio_a11y_v1') || '{}');
+  const apply = () => { document.body.classList.toggle('a11y-lg', !!prefs.lg); document.body.classList.toggle('a11y-hc', !!prefs.hc); document.body.classList.toggle('a11y-rm', !!prefs.rm); };
+  apply();
+  const pill = document.createElement('button'); pill.id = 'studioLegendPill'; pill.type = 'button'; pill.textContent = 'Legend / Stylus';
+  pill.setAttribute('aria-expanded', 'false');
+  pill.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:40;font:11px monospace;padding:4px 8px;background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:999px;cursor:pointer';
+  const box = document.createElement('div'); box.id = 'studioLegendBox';
+  box.style.cssText = 'display:none;position:fixed;left:10px;bottom:40px;z-index:40;width:270px;background:rgba(15,23,42,0.95);color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:8px;font:11px/1.4 monospace';
+  const note = document.createElement('div'); note.textContent = 'Stylus/Pointer: drag card header to move; wheel zooms; Alt+L toggles legend; Send-> copies across projects.';
+  box.appendChild(note);
+  [['lg', 'Large text'], ['hc', 'High-contrast outlines'], ['rm', 'Reduce motion']].forEach(([k, lbl]) => {
+    const row = document.createElement('label'); row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:4px;cursor:pointer';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!prefs[k];
+    cb.onchange = () => { prefs[k] = cb.checked; localStorage.setItem('studio_a11y_v1', JSON.stringify(prefs)); apply(); };
+    row.append(cb, lbl); box.appendChild(row);
+  });
+  const toggle = () => { const open = box.style.display === 'none'; box.style.display = open ? 'block' : 'none'; pill.setAttribute('aria-expanded', String(open)); };
+  pill.onclick = toggle;
+  addEventListener('keydown', e => { if (e.altKey && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); toggle(); } });
+  document.body.append(pill, box);
+})();
 </script></body></html>
 
