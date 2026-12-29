@@ -203,7 +203,7 @@ window.spawnHomingRocket = function(origin, target, vfxMap, opts) {
 window._dodge = { activeUntil: 0, readyAt: 0, durMs: 450, cdMs: 3000 };
 window._boost = { activeUntil: 0, readyAt: 0, durMs: 1500, cdMs: 5000, mult: 1.65, energy: 100, energyMax: 100, drainS: 38, regenS: 18, regenDelayMs: 1200, lastTs: performance.now() };
 window._triggerBoost = () => { const t = performance.now(), b = window._boost; const idle = t - Math.max(b.lastTs, b.activeUntil + b.regenDelayMs); if (idle > 0) b.energy = Math.min(b.energyMax, b.energy + b.regenS * idle * 0.001); b.lastTs = t; if (t < b.readyAt || b.energy < 15) return false; b.activeUntil = t + b.durMs; b.readyAt = t + b.cdMs; b.energy = Math.max(0, b.energy - b.drainS * b.durMs * 0.001); return true; };
-addEventListener('keydown', e => { if (e.key === 'Shift' && !e.repeat) window._triggerBoost(); });
+addEventListener('keydown', e => { if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'b' || e.key === 'B') && !e.repeat) window._triggerBoost(); });
 window._applyRocketRules = (rk, m) => {
   if (!rk || !m) return rk;
   if (Number.isFinite(m.turn_rate)) rk.turnRate = m.turn_rate;
@@ -345,7 +345,7 @@ function loop() {
   if (keys["7"]) thr = Math.max(-1.0, thr - 0.03);
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
   const fx = -sy * cp, fy = sp, fz = -cy * cp, rx = cy, rz = -sy;
-  px += fx * thr + rx * (mx * Math.abs(thr) * 0.45); py = Math.max(3, py + fy * thr); pz += fz * thr + rz * (mx * Math.abs(thr) * 0.45);
+  const _bMul = (window._boost && performance.now() < window._boost.activeUntil) ? window._boost.mult : 1; const _ft = thr * _bMul; px += fx * _ft + rx * (mx * Math.abs(thr) * 0.45); py = Math.max(3, py + fy * _ft); pz += fz * _ft + rz * (mx * Math.abs(thr) * 0.45);
   player.position.set(px, py, pz); player.rotation.y = yaw; player.rotation.x = pitch; player.rotation.z = roll;
 
   if (camMode === 0) { cam.position.set(px + fx * 6, py + fy * 6 + 3, pz + fz * 6); cam.lookAt(px + fx * 200, py + fy * 200, pz + fz * 200); }
