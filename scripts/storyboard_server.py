@@ -268,6 +268,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             return self._json(404, {'ok': False, 'error': 'not_found'})
         return super().do_GET()
     def do_POST(self):
+        self.path = urllib.parse.urlsplit(self.path).path
         port = self.server.server_address[1]
         origin = self.headers.get('Origin')
         if not self._valid_host():

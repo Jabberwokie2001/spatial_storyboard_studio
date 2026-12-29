@@ -353,6 +353,8 @@ function loop() {
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
   const fx = -sy * cp, fy = sp, fz = -cy * cp, rx = cy, rz = -sy;
   if (window._supply) { const sp = window._supply; sp.fuel = Math.max(0, sp.fuel - Math.abs(thr) * 0.04); if (Math.hypot(px - sp.padX, pz - sp.padZ) <= sp.padR) { sp.fuel = Math.min(sp.fuelMax, sp.fuel + 0.6); sp.ammo = sp.ammoMax; sp.cargo = sp.cargoCap; } }
+const _rollFx = (window._dodge && performance.now() < window._dodge.activeUntil) ? ((window._dodge.activeUntil - performance.now()) / Math.max(1, window._dodge.durMs)) * Math.PI * 2 : 0;
+if (typeof player !== 'undefined' && _rollFx) player.rotation.z += _rollFx * 0.08;
 const _bMul = (window._boost && performance.now() < window._boost.activeUntil) ? window._boost.mult : 1; const _ft = thr * _bMul; px += fx * _ft + rx * (mx * Math.abs(thr) * 0.45); py = Math.max(3, py + fy * _ft); pz += fz * _ft + rz * (mx * Math.abs(thr) * 0.45);
   player.position.set(px, py, pz); player.rotation.y = yaw; player.rotation.x = pitch; player.rotation.z = roll;
 
@@ -473,7 +475,7 @@ addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && 
   el.style.cssText = 'display:none;position:fixed;top:52px;left:12px;z-index:3;min-width:190px;padding:8px 10px;background:rgba(4,9,20,0.88);border:1px solid #38bdf8;border-radius:6px;font:11px/1.45 monospace;color:#e2e8f0;white-space:pre';
   document.body.appendChild(el);
   let open = false, frames = 0, t0 = performance.now();
-  addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'm') { open = !open; el.style.display = open ? 'block' : 'none'; t0 = performance.now(); frames = 0; } });
+  addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'm') { open = !open; el.style.display = open ? 'block' : 'none'; if (open && window._supply && window._boost) el.dataset.sys = 'fuel=' + Math.round(window._supply.fuel) + ' ammo=' + window._supply.ammo + ' cargo=' + window._supply.cargo + ' boostE=' + Math.round(window._boost.energy); t0 = performance.now(); frames = 0; } });
   function tick(now) {
     requestAnimationFrame(tick);
     if (!open) return;
