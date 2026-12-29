@@ -72,6 +72,13 @@ for (let _wy = 6; _wy < 124; _wy += 10) for (let _wx = 4; _wx < 60; _wx += 14) {
   if (_h < 4) { _winCx.fillStyle = _h === 0 ? '#facc15' : (_h === 1 ? '#38bdf8' : (_h === 2 ? '#f472b6' : '#fb923c')); _winCx.fillRect(_wx, _wy, 9, 4); }
 }
 const _winTx = new THREE.CanvasTexture(_winCv); _winTx.wrapS = _winTx.wrapT = THREE.RepeatWrapping; _winTx.repeat.set(2, 4);
+if (_qsMap === 'chester_ns') {
+  const _chMat = new THREE.MeshStandardMaterial({ color: 0x3b5249, roughness: 0.92, flatShading: true });
+  [[0, -110, 42, 11], [-72, -165, 22, 8], [68, -150, 26, 9], [18, -235, 34, 13], [-48, -260, 19, 7]].forEach(([_cx, _cz, _cr, _ch]) => {
+    const _isl = new THREE.Mesh(new THREE.ConeGeometry(_cr, _ch, 9), _chMat);
+    _isl.position.set(_cx, _ch * 0.35 - 0.8, _cz); cityGrp.add(_isl);
+  });
+}
 if (_qsMap === 'neon_viaduct') {
   const _nvMat = new THREE.MeshStandardMaterial({ color: 0x111827, emissive: 0xffffff, emissiveMap: _winTx, emissiveIntensity: 0.9, roughness: 0.55 });
   for (let _i = 0; _i < 24; _i++) {
@@ -438,6 +445,16 @@ addEventListener('pointermove', ev => { if (!_dragAg || _drw.style.display !== '
 addEventListener('pointerup', () => { _dragAg = null; });
 addEventListener('wheel', ev => { if (_drw.style.display !== 'block') return; ev.preventDefault(); ev.stopImmediatePropagation(); const ag = window._selAgent; if (!ag || !ag.obj) return; _pushEditUndo(ag); const dir = ev.deltaY < 0 ? 1 : -1; if (ev.shiftKey) ag.obj.scale.setScalar(Math.max(0.2, +(ag.obj.scale.x * (dir > 0 ? 1.1 : 0.9)).toFixed(3))); else ag.obj.rotation.y += dir * (Math.PI / 12); _syncHome(ag); }, { capture: true, passive: false });
 addEventListener('keydown', ev => { if (_drw.style.display !== 'block' || !(ev.ctrlKey || ev.metaKey) || ev.key.toLowerCase() !== 'z') return; const u = _editUndo.pop(); if (!u || !u.a || !u.a.obj) return; ev.preventDefault(); u.a.obj.position.set(u.x, u.y, u.z); u.a.obj.rotation.y = u.yaw; u.a.obj.scale.setScalar(u.s); _syncHome(u.a); });
+(() => {
+  const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:4px;margin:4px 0';
+  const dl = document.createElement('datalist'); dl.id = 'sectorList';
+  ['default', 'neon_viaduct', 'chester_ns'].forEach(s => { const o = document.createElement('option'); o.value = s; dl.appendChild(o); });
+  const inp = document.createElement('input'); inp.setAttribute('list', 'sectorList'); inp.placeholder = 'map / new sector';
+  inp.value = _qsMap || 'default'; inp.style.cssText = 'width:128px;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:4px;padding:2px 4px;font-size:11px';
+  const go = document.createElement('button'); go.type = 'button'; go.textContent = 'Sector';
+  go.onclick = () => { const q = new URLSearchParams(location.search); const v = inp.value.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_'); if (!v || v === 'default') { q.delete('map'); q.delete('sector'); } else { q.set('map', v); q.delete('sector'); } location.search = q.toString(); };
+  row.appendChild(dl); row.appendChild(inp); row.appendChild(go); _drw.insertBefore(row, _drw.firstChild);
+})();
 function _togDrw() { const open = _drw.style.display === 'none'; _drw.style.display = open ? 'block' : 'none'; _holdForEdit(open); if (open && document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); }
 document.getElementById('drwBtn').onclick = _togDrw;
 addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'p') _togDrw(); });
