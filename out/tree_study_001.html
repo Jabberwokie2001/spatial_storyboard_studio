@@ -1,0 +1,46 @@
+<!doctype html><html><head><meta charset='utf-8'><title>TREE_STUDY_001</title>
+<style>body{margin:0;background:#0f172a;color:#e2e8f0;font:12px monospace;overflow:hidden}
+#bar{position:fixed;top:8px;left:8px;z-index:10;display:flex;gap:6px;align-items:center;background:rgba(15,23,42,.86);padding:6px 8px;border:1px solid #334155;border-radius:6px}
+button{background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:4px;padding:3px 7px;cursor:pointer}</style>
+<script src='assets/vendor/three.min.js'></script></head><body>
+<div id='bar'><span>Tree Study 001</span>
+<button type='button' id='cNear'>Near</button>
+<button type='button' id='cMid'>Mid</button>
+<button type='button' id='cFlight'>Flight</button>
+<span id='hud'></span></div><script>
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x9ec5e8);sc.fog=new THREE.FogExp2(0x9ec5e8,0.004);
+const cam=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,0.2,600);
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);document.body.appendChild(ren.domElement);
+sc.add(new THREE.HemisphereLight(0xf0f7ff,0x475569,1.25));
+const sun=new THREE.DirectionalLight(0xffffff,0.95);sun.position.set(24,48,20);sc.add(sun);
+const gnd=new THREE.Mesh(new THREE.PlaneGeometry(240,240),new THREE.MeshStandardMaterial({color:0x4b6b4b,roughness:0.95}));
+gnd.rotation.x=-Math.PI/2;sc.add(gnd);
+function mkRng(s){let v=s>>>0;return()=>{v=(v*1664525+1013904223)>>>0;return v/4294967296;};}
+function buildTree(kind,variant,seed){
+  const r=mkRng(seed),g=new THREE.Group();
+  const bark=new THREE.MeshStandardMaterial({color:kind==='exotic'?0x475569:0x5c4033,roughness:0.9});
+  const leafCol=kind==='conifer'?(variant?0x1f5f4a:0x1b4332):(kind==='broadleaf'?(variant?0x588157:0x3a7d44):(variant?0x38bdf8:0xa78bfa));
+  const leaf=new THREE.MeshStandardMaterial({color:leafCol,roughness:0.75,flatShading:true});
+  const h=kind==='conifer'?(variant?7.5:9.2):(kind==='broadleaf'?(variant?5.8:6.5):(variant?7.2:8.4));
+  const tr=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.34,h*0.58,7),bark);tr.position.y=h*0.29;g.add(tr);
+  if(kind==='conifer'){const tiers=variant?5:4;for(let i=0;i<tiers;i++){const rad=(variant?2.4:1.55)*(1-i*0.17);
+    const c=new THREE.Mesh(new THREE.ConeGeometry(rad,2.2,7),leaf);c.position.y=h*0.36+i*1.15;c.rotation.y=r()*6.28;g.add(c);}}
+  else if(kind==='broadleaf'){const cnt=variant?6:5;for(let i=0;i<cnt;i++){const cl=new THREE.Mesh(new THREE.IcosahedronGeometry(1.15+r()*0.55,0),leaf);
+    const ox=variant?(r()-0.25)*3.4:(r()-0.5)*2.3,oz=(r()-0.5)*2.3;cl.scale.set(1.1,0.78,1.05);cl.position.set(ox,h*0.62+r()*1.7,oz);g.add(cl);}}
+  else if(variant===0){for(let i=0;i<3;i++){const sp=new THREE.Mesh(new THREE.OctahedronGeometry(1.5-i*0.35,0),leaf);
+    sp.scale.set(0.85,1.65,0.85);sp.position.y=h*0.52+i*1.6;sp.rotation.y=i*0.7;g.add(sp);}}
+  else{for(let i=0;i<4;i++){const sg=new THREE.Mesh(new THREE.CylinderGeometry(1.4-i*0.18,1.1-i*0.12,0.55,6),leaf);
+    sg.position.set((r()-0.5)*0.6,h*0.5+i*1.25,(r()-0.5)*0.6);g.add(sg);}}
+  return g;}
+const specs=[['conifer',0,101],['conifer',1,102],['broadleaf',0,201],['broadleaf',1,202],['exotic',0,301],['exotic',1,302]];
+specs.forEach(([k,v,sd],idx)=>{const t=buildTree(k,v,sd);t.position.set((idx-2.5)*7.5,0,0);sc.add(t);});
+const presets={near:[0,4.5,14,0,4,0],mid:[0,14,42,0,4,0],flight:[0,44,82,0,2,0]};
+let tgt=new THREE.Vector3(0,4,0);
+function setView(nm){const p=presets[nm];cam.position.set(p[0],p[1],p[2]);tgt.set(p[3],p[4],p[5]);cam.lookAt(tgt);}
+document.getElementById('cNear').onclick=()=>setView('near');
+document.getElementById('cMid').onclick=()=>setView('mid');
+document.getElementById('cFlight').onclick=()=>setView('flight');
+setView('mid');addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);});
+const hud=document.getElementById('hud');
+(function tick(){ren.render(sc,cam);hud.textContent='tris='+ren.info.render.triangles+' calls='+ren.info.render.calls;requestAnimationFrame(tick);})();
+</script></body></html>
