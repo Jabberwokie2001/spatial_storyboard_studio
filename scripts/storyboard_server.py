@@ -537,7 +537,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 _nmt = _re.search(r'\b(?:max_tris|tris)\s*=\s*(\d+)', notes_s, _re.I)
                 _mt = max(1500, min(40000, int(body.get('max_tris') or (_nmt.group(1) if _nmt else 12000))))
                 _req_tool = str(body.get('tool', '') or '').strip().lower()
-                _stg = _req_tool if _req_tool in ('cleanup', 'attachments', 'zones', 'auto') else ('zones' if _req_tool == 'amber-zones' else ('cleanup' if any(w in blob for w in ('clean', 'island', 'float', 'weld', 'bridge', 'lint', 'solid')) else ('zones' if any(w in blob for w in ('crevice', 'paint', 'zone', 'color', 'contrast', 'ao', 'shade')) else ('attachments' if any(w in blob for w in ('top', 'detail', 'fin', 'attach', 'socket', 'greeble', 'marker')) else 'auto'))))
+                _stg = _req_tool if _req_tool in ('cleanup', 'attachments', 'zones', 'auto') else (('cleanup' if any(w in blob for w in ('clean', 'island', 'float', 'weld', 'bridge', 'lint', 'solid')) else ('zones' if any(w in blob for w in ('crevice', 'paint', 'zone', 'color', 'contrast', 'ao', 'shade')) else ('attachments' if any(w in blob for w in ('top', 'detail', 'fin', 'attach', 'socket', 'greeble', 'marker')) else 'auto'))))
                 _raw_img = str(nd.get('img', '') or '')
                 _img_arg = '' if _raw_img.startswith('data:') else _raw_img
                 if _req_tool == 'best-ball':
@@ -691,32 +691,14 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _render_iso_preview(_mesh, OUT / _img_rel, amber=('amber' in blob))
                     _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Freeform') + ' [freeform]', 'img': _img_rel, 'txt': f'[GLB {len(_mesh.faces)} tris blender=True -> {_glb_rel}]\n{_brief_note}', 'st': ''}
                     return self._json(200, {'ok': True, 'next_node': _nxt})
-                if _req_tool == 'uv-project':
-                    from uv_project_texture import project_image_to_glb as _proj_uv
-                    _gm_any = _re_card.search(r'([A-Za-z0-9_./-]+\.glb)', notes_s + ' ' + str(body.get('linked', '')))
-                    _g_rel_cand = _pm.group(1) if _pm else (_gm_any.group(1) if _gm_any else '')
-                    _g_in = resolve_out_file(OUT, _g_rel_cand) if _g_rel_cand else None
-                    _i_in = resolve_out_file(OUT, _img_arg) if _img_arg else None
-                    if not _g_in or not _i_in:
-                        return self._json(422, {'ok': False, 'error': 'uv_project_requires_glb_and_image'})
-                    _plane = 'side' if 'plane=side' in blob else ('front' if 'plane=front' in blob else 'top')
-                    _cs = _card_stem(title_s or _g_in.stem)
-                    _out_rel = f'cards/{_cs}/{sid}_uv_{_plane}.glb'
-                    _proj_uv(_g_in, _i_in, OUT / _out_rel, plane=_plane)
-                    _record_card_artifact(_cs, _out_rel, 'uv-project')
-                    _prev_rel = _img_arg
-                    _adv = ' [advisory: run uv-project from the painted 2D card with the .glb path in its note]' if any(k in blob for k in ('[trellis]', '[8dir', '[zones]')) else ''
-                    _warn = (' [note: add color ignored by uv-project]' if 'add color' in blob else '') + _adv
-                    _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Asset') + f' [uv:{_plane}]', 'img': _prev_rel, 'txt': f'UV {_plane} -> {_out_rel}{_warn}', 'st': ''}
-                    return self._json(200, {'ok': True, 'next_node': _nxt})
-                if _req_tool in ('zones', 'amber-zones'):
+                if _req_tool == 'zones':
                     _gm_z = _re_card.search(r'([A-Za-z0-9_./-]+\.glb)', notes_s + ' ' + str(body.get('linked', '')))
                     _g_z = resolve_out_file(OUT, _pm.group(1) if _pm else (_gm_z.group(1) if _gm_z else ''))
                     if _g_z:
                         import numpy as _npz, trimesh as _tmz
                         _pal = {'purple': (148, 72, 224), 'violet': (138, 82, 232), 'yellow': (236, 206, 56), 'gold': (218, 174, 54), 'amber': (217, 138, 43), 'green': (58, 186, 108), 'teal': (46, 138, 142), 'blue': (64, 132, 224), 'cyan': (56, 189, 248), 'red': (214, 68, 68), 'orange': (228, 122, 46), 'slate': (62, 74, 88), 'grey': (112, 124, 138), 'gray': (112, 124, 138), 'black': (28, 34, 42)}
                         _picked = [_pal[w] for w in _re_card.findall(r'[a-z]+', blob) if w in _pal]
-                        _uniq = list(dict.fromkeys(_picked)) or ([(217, 138, 43), (62, 74, 88), (28, 34, 42)] if _req_tool == 'amber-zones' else [(64, 132, 224), (217, 138, 43), (46, 138, 142)])
+                        _uniq = list(dict.fromkeys(_picked)) or ([(64, 132, 224), (217, 138, 43), (46, 138, 142)])
                         _mz = _tmz.load(str(_g_z), force='mesh')
                         _vz = _npz.asarray(_mz.vertices, dtype=_npz.float64)
                         _lo, _hi = _vz.min(axis=0), _vz.max(axis=0)
@@ -860,7 +842,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                         return self._json(200, {'ok': True, 'next_node': _cards[0], 'next_nodes': _cards})
                     _nxt = {'id': sid, 'x': _bx + 310, 'y': _by, 't': f'Forged 8 {_fam} ({_seed})', 'img': '', 'txt': f'{_req_tool} family={_fam} seed={_seed}', 'st': ''}
                     return self._json(200, {'ok': True, 'next_node': _nxt})
-                _prev_arg = '' if _req_tool == 'crop-right' else (_pm.group(1) if _pm else '')
+                _prev_arg = _pm.group(1) if _pm else ''
                 if _req_tool == 'crop-right' and _img_arg:
                     _src_f = (OUT / _img_arg.split('?', 1)[0]).resolve()
                     if _src_f.is_relative_to(OUT.resolve()) and _src_f.is_file():
@@ -892,7 +874,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                         else:
                             _im.crop((int(_cw * 0.78), 0, _cw, _ch)).save(_cdir / _cname)
                         _img_arg = f'circle3_scratch/{_cname}'
-                _use_amber = ('amber' in blob) or (_req_tool == 'amber-zones')
+                _use_amber = 'amber' in blob
                 try:
                     res = build_iterative_step(sid, notes=notes_s, img_rel=_img_arg, prev_glb_rel=_prev_arg, amber=_use_amber, max_tris=_mt, stage=_stg, allow_primitive=not (_img_arg or _prev_arg))
                     img_rel = res['img']
