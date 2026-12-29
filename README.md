@@ -61,3 +61,5 @@ python tests/test_studio_invariants.py -v
 - **Canvas `Legend / Stylus` pill (`Alt+L`):** Fixed bottom-left control across every project (never stored in `state.nodes`) with stylus/pointer reminders and persisted toggles (`Large text`, `High-contrast outlines`, `Reduce motion`).
 - **Scoped goals:** Separate checks for the outer harness, the studio maker (`tests/test_studio_invariants.py`, `node --check`, `max_tris` clamping, `(project, map/sector)` binning), and exported projects/maps (`scripts/puffer_env_stub.py`, `out/tree_study_001.html`).
 - **Evidence classes:** Tag claims as `src` (external docs/references), `obs` (measured test/benchmark outputs), or `ass` (untested hypotheses pending runtime verification).
+
+- **Optional terrain PBR maps (`out/assets/materials/`):** Drop tileable `<stem>_diff.png`, `<stem>_nor_gl.png`, and `<stem>_rough.png` (`forest_floor` default, `rock_face` on `map=chester_ns`) baked via `xirtus/Mapsynth` (`MPL-2.0`, `cargo run --release -- gen --out out/ --mats rock_face,forest_floor`) or CC0 Poly Haven scans; Cockpit tiles them `24x24` automatically and falls back to vertex colors + bump when absent.
