@@ -356,7 +356,10 @@ addEventListener("keyup", e => { keys[keyName(e)] = false; });
 addEventListener("resize", () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth, innerHeight); });
 
 let _mxT = performance.now();
+let _simAcc = 0, _simPrev = performance.now(); window._simTicks = 1;
 function loop() {
+  const _simNow = performance.now(); _simAcc = Math.min(0.1, _simAcc + Math.max(0, (_simNow - _simPrev) / 1000)); _simPrev = _simNow;
+  window._simTicks = 0; while (_simAcc >= 1 / 60 && window._simTicks < 4) { _simAcc -= 1 / 60; window._simTicks++; }
   const _now = performance.now(), _mxDt = Math.min(0.05, Math.max(0, (_now - _mxT) * 0.001)); _mxT = _now;
   if (window._mixers) { for (const mx of window._mixers) mx.update(_mxDt); }
     window._setBackdropRing = (urls, radius = 260, height = 140) => {
@@ -501,7 +504,7 @@ window._stepAgents = () => {
   if (!window._lockRings) { const rG = new THREE.RingGeometry(4.2, 5.1, 24), rM = new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }); window._lockRings = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(rG, rM); m.visible = false; sc.add(m); return m; }); }
   window._lockedTargets = new Set();
   
-  if (window._initFx) { window._initFx(sc); window._stepFx(cam); }
+  if (window._initFx) { window._initFx(sc); for (let _ft = 0; _ft < window._simTicks; _ft++) window._stepFx(cam); }
   if (window._initAtmosphere) { window._initAtmosphere(sc); window._stepAtmosphere(cam); }
   
   for (const ag of window._agents) {
@@ -519,7 +522,7 @@ window._stepAgents = () => {
     const homeD = Math.hypot(pos.x - m.home_x, pos.z - m.home_z);
     if (near && nearD <= m.react_r && homeD <= m.leash_r && m.react) {
       window._setAgentMode(ag, m.react);
-      if (m.react === 'chase') { tx = near.obj.position.x; ty = near.obj.position.y; tz = near.obj.position.z; ag.cdT = Math.max(0, ag.cdT - 1 / 60); if (nearD <= m.fire_r) { ag.lockT += 1 / 60; if (ag.lockT >= m.lock_s && ag.cdT <= 0 && window._spawnBolt) { window._setAgentMode(ag, 'launching'); window._spawnBolt(ag, near); ag.lockT = 0; ag.cdT = m.cooldown_s; } else { window._setAgentMode(ag, 'targeting'); window._lockedTargets.add(near); } } }
+      if (m.react === 'chase') { tx = near.obj.position.x; ty = near.obj.position.y; tz = near.obj.position.z; const _dtSim = window._simTicks / 60; ag.cdT = Math.max(0, ag.cdT - _dtSim); if (nearD <= m.fire_r) { ag.lockT += _dtSim; if (ag.lockT >= m.lock_s && ag.cdT <= 0 && window._spawnBolt) { window._setAgentMode(ag, 'launching'); window._spawnBolt(ag, near); ag.lockT = 0; ag.cdT = m.cooldown_s; } else { window._setAgentMode(ag, 'targeting'); window._lockedTargets.add(near); } } }
       else if (m.react === 'flee' || m.react === 'avoid') { tx = pos.x + (pos.x - near.obj.position.x) * 2; tz = pos.z + (pos.z - near.obj.position.z) * 2; }
     } else { window._setAgentMode(ag, 'patrol'); if (homeD > m.leash_r) { tx = m.home_x; tz = m.home_z; } }
     const dx = (tx + sx) - pos.x, dy = ty - pos.y, dz = (tz + sz) - pos.z;
