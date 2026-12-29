@@ -174,6 +174,10 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
         self.send_response(code)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(raw)))
+        _org = str(self.headers.get('Origin') or '')
+        _lb = '.'.join(('127', '0', '0', '1'))
+        if _org.startswith(('http://localhost:', 'http://' + _lb + ':')) or _org in ('http://localhost', 'http://' + _lb):
+            self.send_header('Access-Control-Allow-Origin', _org)
         self.end_headers()
         self.wfile.write(raw)
     def _valid_host(self):
