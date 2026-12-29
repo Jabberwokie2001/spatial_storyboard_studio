@@ -16,9 +16,9 @@ const CITIES = {"ottawa": [{"x": -56, "z": -35, "w": 6, "d": 6, "h": 10}, {"x": 
 
 let px = 0, py = 18, pz = 28, gatesHit = 0;
 
-const sc = new THREE.Scene(); sc.background = new THREE.Color(0x6b9bc3); sc.fog = new THREE.FogExp2(0x7ca7c9, 0.0026);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x6b9bc3); sc.fog = new THREE.FogExp2(0x7ca7c9, 0.0011);
 
-const cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.5, 2400);
+const cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.5, 5200);
 
 const ren = new THREE.WebGLRenderer({ antialias: true }); ren.setSize(innerWidth, innerHeight); document.body.appendChild(ren.domElement);
 
@@ -36,7 +36,7 @@ window._hmap = null; /* scripts/dem_png_to_heightmap.py */
 })();
 const _hmapSample = (x, z) => {
   const hm = window._hmap; if (!hm || !Array.isArray(hm.heights) || !hm.size) return null;
-  const n = hm.size, span = hm.span || 960;
+  const n = hm.size, span = hm.span || 2400;
   const u = Math.max(0, Math.min(n - 1.001, ((x / span) + 0.5) * (n - 1)));
   const v = Math.max(0, Math.min(n - 1.001, ((z / span) + 0.5) * (n - 1)));
   const i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0;
@@ -44,7 +44,7 @@ const _hmapSample = (x, z) => {
   return (h(i0, j0) * (1 - fu) + h(i0 + 1, j0) * fu) * (1 - fv) + (h(i0, j0 + 1) * (1 - fu) + h(i0 + 1, j0 + 1) * fu) * fv;
 };
 const _th = (x, z) => { const s = _hmapSample(x, z); return s !== null ? s : (Math.sin(x * 0.014) * Math.cos(z * 0.014) * 14 + Math.sin((x + z) * 0.032) * 4) * _tAmp - 4; };
-const _tGeo = new THREE.PlaneGeometry(960, 960, 96, 96); _tGeo.rotateX(-Math.PI / 2);
+const _tGeo = new THREE.PlaneGeometry(2400, 2400, 128, 128); _tGeo.rotateX(-Math.PI / 2);
 const _pos = _tGeo.attributes.position, _cols = [];
 for (let i = 0; i < _pos.count; i++) {
   const vx = _pos.getX(i), vz = _pos.getZ(i), vy = Math.abs(vx) < 38 ? Math.min(-2, _th(vx, vz)) : _th(vx, vz);
@@ -74,7 +74,7 @@ if (THREE.TextureLoader) {
 if (THREE.PMREMGenerator) { const _pm = new THREE.PMREMGenerator(ren), _es = new THREE.Scene(); _es.add(new THREE.Mesh(new THREE.SphereGeometry(20, 12, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.BackSide }))); sc.environment = _pm.fromScene(_es, 0.04).texture; _pm.dispose(); }
 const _watU = { uTime: { value: 0 }, uDeep: { value: new THREE.Color(0x0c3b5e) }, uCrest: { value: new THREE.Color(0x38bdf8) } };
 const _watMat = new THREE.ShaderMaterial({ uniforms: _watU, transparent: true, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv * 28.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform float uTime; uniform vec3 uDeep; uniform vec3 uCrest; varying vec2 vUv; void main(){ float w = 0.5 + 0.5 * sin(vUv.x * 2.2 + uTime * 1.4) * cos(vUv.y * 2.0 - uTime * 1.1); gl_FragColor = vec4(mix(uDeep, uCrest, smoothstep(0.55, 0.96, w) * 0.55), 0.84); }' });
-const _wat = new THREE.Mesh(new THREE.PlaneGeometry(960, 960), _watMat);
+const _wat = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), _watMat);
 _wat.rotation.x = -Math.PI / 2; _wat.position.y = -0.6; sc.add(_wat);
 const _trM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.7, 5, 6), new THREE.MeshStandardMaterial({ color: 0x4e3926 }), 260);
 const _cnMat = new THREE.MeshStandardMaterial({ color: 0x2b4d23, roughness: 0.9, flatShading: true });
