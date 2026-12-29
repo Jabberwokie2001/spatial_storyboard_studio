@@ -59,7 +59,11 @@ for (let _i = 0; _i < 16384; _i++) { const _x = _i & 127, _y = _i >> 7; const _v
 _tbCx.putImageData(_tbId, 0, 0); const _tbTx = new THREE.CanvasTexture(_tbCv);
 _tbTx.wrapS = _tbTx.wrapT = THREE.RepeatWrapping; _tbTx.repeat.set(36, 36);
 sc.add(new THREE.Mesh(_tGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, bumpMap: _tbTx, bumpScale: 0.45 })));
-const _wat = new THREE.Mesh(new THREE.PlaneGeometry(960, 960), new THREE.MeshStandardMaterial({ color: 0x2b6f94, roughness: 0.22, metalness: 0.1, transparent: true, opacity: 0.82 }));
+/* smoke: scripts/cockpit_playwright_smoke.py */
+if (THREE.PMREMGenerator) { const _pm = new THREE.PMREMGenerator(ren), _es = new THREE.Scene(); _es.add(new THREE.Mesh(new THREE.SphereGeometry(20, 12, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.BackSide }))); sc.environment = _pm.fromScene(_es, 0.04).texture; _pm.dispose(); }
+const _watU = { uTime: { value: 0 }, uDeep: { value: new THREE.Color(0x0c3b5e) }, uCrest: { value: new THREE.Color(0x38bdf8) } };
+const _watMat = new THREE.ShaderMaterial({ uniforms: _watU, transparent: true, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv * 28.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform float uTime; uniform vec3 uDeep; uniform vec3 uCrest; varying vec2 vUv; void main(){ float w = 0.5 + 0.5 * sin(vUv.x * 2.2 + uTime * 1.4) * cos(vUv.y * 2.0 - uTime * 1.1); gl_FragColor = vec4(mix(uDeep, uCrest, smoothstep(0.55, 0.96, w) * 0.55), 0.84); }' });
+const _wat = new THREE.Mesh(new THREE.PlaneGeometry(960, 960), _watMat);
 _wat.rotation.x = -Math.PI / 2; _wat.position.y = -0.6; sc.add(_wat);
 const _trM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.7, 5, 6), new THREE.MeshStandardMaterial({ color: 0x4e3926 }), 260);
 const _cnMat = new THREE.MeshStandardMaterial({ color: 0x2b4d23, roughness: 0.9, flatShading: true });
@@ -358,6 +362,7 @@ addEventListener("resize", () => { cam.aspect = innerWidth / innerHeight; cam.up
 
 let _mxT = performance.now();
 let _simAcc = 0, _simPrev = performance.now(); window._simTicks = 1;
+const _watTick = () => { if (typeof _watU !== 'undefined') _watU.uTime.value = performance.now() * 0.001; };
 function loop() {
   const _simNow = performance.now(); _simAcc = Math.min(0.1, _simAcc + Math.max(0, (_simNow - _simPrev) / 1000)); _simPrev = _simNow;
   window._simTicks = 0; while (_simAcc >= 1 / 60 && window._simTicks < 4) { _simAcc -= 1 / 60; window._simTicks++; }
@@ -509,7 +514,7 @@ window._stepAgents = () => {
   if (!window._lockRings) { const rG = new THREE.RingGeometry(4.2, 5.1, 24), rM = new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }); window._lockRings = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(rG, rM); m.visible = false; sc.add(m); return m; }); }
   window._lockedTargets = new Set();
   
-  if (window._initFx) { window._initFx(sc); for (let _ft = 0; _ft < window._simTicks; _ft++) window._stepFx(cam); }
+  _watTick(); if (window._initFx) { window._initFx(sc); for (let _ft = 0; _ft < window._simTicks; _ft++) window._stepFx(cam); }
   if (window._initAtmosphere) { window._initAtmosphere(sc); window._stepAtmosphere(cam); }
   
   for (const ag of window._agents) {
