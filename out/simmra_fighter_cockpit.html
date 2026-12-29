@@ -59,6 +59,13 @@ _trM.count = _ti; _cnM.count = _ti; _cnTop.count = _ti; sc.add(_trM, _cnM, _cnTo
 const player = new THREE.Group(); player.rotation.order = "YXZ"; sc.add(player);
 
 const cityGrp = new THREE.Group(); sc.add(cityGrp);
+window._supply = { fuel: 100, fuelMax: 100, ammo: 12, ammoMax: 12, cargo: 2, cargoCap: 2, padX: 0, padZ: -32, padR: 16 };
+const _padGrp = new THREE.Group(); _padGrp.position.set(0, Math.max(0.4, _th(0, -32) + 0.4), -32);
+_padGrp.add(new THREE.Mesh(new THREE.CylinderGeometry(8.5, 9.5, 1.1, 8), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 })));
+const _padRing = new THREE.Mesh(new THREE.RingGeometry(4.2, 5.1, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide }));
+_padRing.rotation.x = -Math.PI / 2; _padRing.position.y = 0.58; _padGrp.add(_padRing);
+sc.add(_padGrp);
+if (typeof THREE.GLTFLoader === 'function') { new THREE.GLTFLoader().load('assets/models/refuel_pad.glb', g => { _padGrp.clear(); g.scene.scale.setScalar(14); _padGrp.add(g.scene); }, undefined, () => {}); }
 
 function rebuildCity() {
 
@@ -345,7 +352,8 @@ function loop() {
   if (keys["7"]) thr = Math.max(-1.0, thr - 0.03);
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
   const fx = -sy * cp, fy = sp, fz = -cy * cp, rx = cy, rz = -sy;
-  const _bMul = (window._boost && performance.now() < window._boost.activeUntil) ? window._boost.mult : 1; const _ft = thr * _bMul; px += fx * _ft + rx * (mx * Math.abs(thr) * 0.45); py = Math.max(3, py + fy * _ft); pz += fz * _ft + rz * (mx * Math.abs(thr) * 0.45);
+  if (window._supply) { const sp = window._supply; sp.fuel = Math.max(0, sp.fuel - Math.abs(thr) * 0.04); if (Math.hypot(px - sp.padX, pz - sp.padZ) <= sp.padR) { sp.fuel = Math.min(sp.fuelMax, sp.fuel + 0.6); sp.ammo = sp.ammoMax; sp.cargo = sp.cargoCap; } }
+const _bMul = (window._boost && performance.now() < window._boost.activeUntil) ? window._boost.mult : 1; const _ft = thr * _bMul; px += fx * _ft + rx * (mx * Math.abs(thr) * 0.45); py = Math.max(3, py + fy * _ft); pz += fz * _ft + rz * (mx * Math.abs(thr) * 0.45);
   player.position.set(px, py, pz); player.rotation.y = yaw; player.rotation.x = pitch; player.rotation.z = roll;
 
   if (camMode === 0) { cam.position.set(px + fx * 6, py + fy * 6 + 3, pz + fz * 6); cam.lookAt(px + fx * 200, py + fy * 200, pz + fz * 200); }
