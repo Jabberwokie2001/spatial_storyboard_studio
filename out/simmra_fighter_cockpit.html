@@ -109,6 +109,19 @@ for (let s = 1; s < 900 && _ti < 180; s++) {
 _trM.count = _ti; _cnM.count = _ti; _cnTop.count = _ti; sc.add(_trM, _cnM, _cnTop);
 
 const player = new THREE.Group(); player.rotation.order = "YXZ"; sc.add(player);
+const _cloudDeckU = { uTime: { value: 0 }, uCov: { value: 0.46 } };
+const _cloudDeck = new THREE.Mesh(
+  new THREE.PlaneGeometry(2400, 2400),
+  new THREE.ShaderMaterial({
+    uniforms: _cloudDeckU, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform float uTime; uniform float uCov; varying vec2 vUv; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); } float fbm(vec2 p){ float s = 0.0, a = 0.52; for (int i = 0; i < 4; i++) { s += a * n(p); p *= 2.04; a *= 0.5; } return s; } void main(){ vec2 c = vUv - 0.5; float edge = 1.0 - smoothstep(0.32, 0.5, length(c)); vec2 q = vUv * 9.0 + vec2(uTime * 0.022, uTime * 0.011); float d = fbm(q); float a = smoothstep(1.0 - uCov, 0.88, d) * edge * 0.72; vec3 col = mix(vec3(0.76, 0.83, 0.91), vec3(0.99, 0.99, 1.0), smoothstep(0.45, 0.85, d)); gl_FragColor = vec4(col, a); }'
+  })
+);
+_cloudDeck.rotation.x = -Math.PI / 2; _cloudDeck.position.y = 148; sc.add(_cloudDeck);
+const _trN = 36, _mkTrail = () => { const a = new Float32Array(_trN * 3), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xe2f1ff, transparent: true, opacity: 0.48 })); l.frustumCulled = false; sc.add(l); return { l, a, init: false }; };
+const _trL = _mkTrail(), _trR = _mkTrail(), _tv = new THREE.Vector3();
+const _stepTrails = () => { const on = Math.abs(typeof thr === 'number' ? thr : 0) > 0.08; _trL.l.visible = _trR.l.visible = on; if (!on) return; [[_trL, -3.2], [_trR, 3.2]].forEach(([t, wx]) => { _tv.set(wx, 0.05, 0.8); player.localToWorld(_tv); if (!t.init) { for (let i = 0; i < _trN; i++) { t.a[i * 3] = _tv.x; t.a[i * 3 + 1] = _tv.y; t.a[i * 3 + 2] = _tv.z; } t.init = true; } else { for (let i = _trN - 1; i > 0; i--) { t.a[i * 3] = t.a[(i - 1) * 3]; t.a[i * 3 + 1] = t.a[(i - 1) * 3 + 1]; t.a[i * 3 + 2] = t.a[(i - 1) * 3 + 2]; } t.a[0] = _tv.x; t.a[1] = _tv.y; t.a[2] = _tv.z; } t.l.geometry.attributes.position.needsUpdate = true; }); };
 
 const cityGrp = new THREE.Group(); sc.add(cityGrp);
 const _qsMap = (new URLSearchParams(location.search).get('map') || new URLSearchParams(location.search).get('sector') || '').toLowerCase();
@@ -390,7 +403,7 @@ addEventListener("resize", () => { cam.aspect = innerWidth / innerHeight; cam.up
 
 let _mxT = performance.now();
 let _simAcc = 0, _simPrev = performance.now(); window._simTicks = 1;
-const _watTick = () => { if (typeof _watU !== 'undefined') _watU.uTime.value = performance.now() * 0.001;  if (window._stepWeather) window._stepWeather(); };
+const _watTick = () => { const _s = performance.now() * 0.001; if (typeof _watU !== 'undefined') _watU.uTime.value = _s; if (typeof _cloudDeckU !== 'undefined') _cloudDeckU.uTime.value = _s; if (typeof _stepTrails === 'function') _stepTrails(); if (window._stepWeather) window._stepWeather(); };
 function loop() {
   const _simNow = performance.now(); _simAcc = Math.min(0.1, _simAcc + Math.max(0, (_simNow - _simPrev) / 1000)); _simPrev = _simNow;
   window._simTicks = 0; while (_simAcc >= 1 / 60 && window._simTicks < 4) { _simAcc -= 1 / 60; window._simTicks++; }
