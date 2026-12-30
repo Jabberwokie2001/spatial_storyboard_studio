@@ -456,6 +456,15 @@ class StudioInvariantTests(unittest.TestCase):
         if glb.is_file():
             assert glb.stat().st_size > 1000
 
+    def test_city_sector_generator(self):
+        import json, pathlib
+        rt = pathlib.Path(__file__).resolve().parent.parent
+        assert (rt / 'scripts' / 'generate_city_sector.py').is_file()
+        meta_p = rt / 'out' / 'assets' / 'landmarks' / 'city_sector_0_0.json'
+        if meta_p.is_file():
+            m = json.loads(meta_p.read_text(encoding='utf-8'))
+            assert m['sector_m'] == 200.0 and m['bridges'] <= 6
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent
