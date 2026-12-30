@@ -433,6 +433,15 @@ class StudioInvariantTests(unittest.TestCase):
         sx, sz, lx, lz = wc.world_to_sector(203.175, -14.28)
         assert wc.sector_to_world(sx, sz, lx, lz) == (203.175, -14.28)
 
+    def test_pbr_maps_and_flora_prompt_recipe(self):
+        import pathlib, sys
+        rt = pathlib.Path(__file__).resolve().parent.parent
+        assert (rt / 'scripts' / 'bake_procedural_pbr_maps.py').is_file()
+        sys.path.insert(0, str(rt / 'scripts'))
+        import flora_prompt_recipe as fp
+        r = fp.apply_english_nudge(fp.DEFAULTS, 'broader branch structure, less height')
+        assert r['spread'] > fp.DEFAULTS['spread'] and r['height_m'] < fp.DEFAULTS['height_m']
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent
