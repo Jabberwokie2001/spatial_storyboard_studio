@@ -284,6 +284,14 @@ class StudioInvariantTests(unittest.TestCase):
         import flora_season_recipes
         self.assertEqual(set(flora_season_recipes.SEASON_PALETTES.keys()), {'spring', 'summer', 'autumn', 'winter'})
 
+    def test_three_faction_balance_loaded(self):
+        import sys as _s
+        _s.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'scripts'))
+        import three_faction_balance
+        shares = three_faction_balance.simulate()
+        for v in shares.values():
+            self.assertTrue(0.15 <= v <= 0.55)
+
     def test_no_orphaned_scripts_in_repo(self):
         sdir = ss.APP_ROOT / 'scripts'
         pool = ''
