@@ -25,6 +25,11 @@ def run_smoke(base_url='http://127.0.0.1:8091', project='sky_mmo'):
             page.reload(wait_until='domcontentloaded')
             page.wait_for_timeout(300)
             print(f'{sec}: {label}')
+        page.goto(f'{base_url}/spatial_storyboard_studio.html', wait_until='domcontentloaded')
+        page.wait_for_timeout(300)
+        page.keyboard.press('Alt+b')
+        page.wait_for_timeout(200)
+        assert page.locator('button', has_text='Sync Assets (GLB)').count() >= 1
         browser.close()
 
 if __name__ == '__main__':
