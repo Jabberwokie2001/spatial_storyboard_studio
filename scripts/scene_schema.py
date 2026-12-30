@@ -1,6 +1,19 @@
-import copy, json, pathlib
+import copy, json, math, pathlib
 
 SCENE_VERSION = 1
+
+def _safe_num(v, default=0.0):
+    try:
+        n = float(v)
+    except (TypeError, ValueError):
+        return default
+    return n if math.isfinite(n) else default
+
+def _clean_rel(s):
+    c = str(s or '').replace('\\', '/').strip().lstrip('/')
+    if not c or ':' in c or '..' in c.split('/'):
+        return ''
+    return c[4:] if c.startswith('out/') else c
 
 def resolve_model_path(entity_id='', model='', kind=''):
     _raw = str(model or '').replace('\\', '/').strip()
@@ -13,10 +26,13 @@ def resolve_model_path(entity_id='', model='', kind=''):
         return raw
     eid = str(entity_id or '').strip()
     if eid.startswith('FLY_'):
-        return f'flyer_out/{eid}.glb'
+        return _guard_resolved(f'flyer_out/{eid}.glb')
     if any(k in f'{eid} {kind}'.lower() for k in ('cryo', 'desert', 'volcanic')):
-        return f'assets/models/{eid}.glb'
+        return _guard_resolved(f'assets/models/{eid}.glb')
     return ''
+
+def _guard_resolved(res):
+    return _clean_rel(res)
 
 def normalize_rule(rule):
     if isinstance(rule, dict):
@@ -36,11 +52,12 @@ def normalize_entity(ent):
     out['color'] = str(out.get('color', ''))
     raw_pos = out.get('pos')
     if isinstance(raw_pos, (list, tuple)) and len(raw_pos) == 3:
-        out['pos'] = [float(raw_pos[0]), float(raw_pos[1]), float(raw_pos[2])]
+        out['pos'] = [_safe_num(raw_pos[0]), _safe_num(raw_pos[1]), _safe_num(raw_pos[2])]
     else:
-        out['pos'] = [float(out.get('x', 0.0)), float(out.get('y', 0.0)), float(out.get('z', 0.0))]
-    out['yaw'] = float(out.get('yaw', 0.0))
-    out['scale'] = float(out.get('scale', 1.0))
+        out['pos'] = [_safe_num(out.get('x', 0.0)), _safe_num(out.get('y', 0.0)), _safe_num(out.get('z', 0.0))]
+    out['yaw'] = _safe_num(out.get('yaw', 0.0))
+    _sc = _safe_num(out.get('scale', 1.0), 1.0)
+    out['scale'] = _sc if _sc > 0.0 else 1.0
     reps = copy.deepcopy(out.get('reps')) if isinstance(out.get('reps'), dict) else {}
     reps['glb'] = resolve_model_path(out['id'], reps.get('glb') or out.get('model', ''), out['kind'])
     reps.setdefault('sprite8', '')

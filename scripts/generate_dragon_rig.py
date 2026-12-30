@@ -1,7 +1,8 @@
 from pathlib import Path
 import bmesh, bpy
 
-REPO = Path(__file__).resolve().parent.parent
+import os as _os_sr
+REPO = Path(_os_sr.environ['STUDIO_ROOT']) if _os_sr.environ.get('STUDIO_ROOT') else Path(__file__).resolve().parent.parent
 OUT = REPO / "out" / "assets" / "creatures"
 OUT.mkdir(parents=True, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)

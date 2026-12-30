@@ -1,6 +1,7 @@
 import json, sys
 from pathlib import Path
-REPO = Path(__file__).resolve().parent.parent
+import os as _os_sr
+REPO = Path(_os_sr.environ['STUDIO_ROOT']) if _os_sr.environ.get('STUDIO_ROOT') else Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 from generate_biome_pack import build_species
 

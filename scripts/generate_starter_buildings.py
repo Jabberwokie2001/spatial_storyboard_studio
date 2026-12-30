@@ -3,7 +3,8 @@ from pathlib import Path
 import bmesh, bpy
 from mathutils import Matrix
 
-REPO = Path(__file__).resolve().parent.parent
+import os as _os_sr
+REPO = Path(_os_sr.environ['STUDIO_ROOT']) if _os_sr.environ.get('STUDIO_ROOT') else Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 from building_code_tokens import BUILDING_CODE_TOKENS, STYLE_PRESETS, UNIT_SCALE_M
 

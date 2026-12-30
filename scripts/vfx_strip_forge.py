@@ -4,7 +4,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parent.parent
+import os as _os_sr
+ROOT = Path(_os_sr.environ['STUDIO_ROOT']) if _os_sr.environ.get('STUDIO_ROOT') else Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "out" / "vfx_out"
 KINDS = ("thruster_plume", "muzzle_flash", "shield_ripple", "impact_burst")
 
