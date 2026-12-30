@@ -278,6 +278,12 @@ class StudioInvariantTests(unittest.TestCase):
             srv.shutdown(); srv.server_close()
         self.assertFalse(cdir.exists())
 
+    def test_flora_season_recipes_loaded(self):
+        import sys as _s
+        _s.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'scripts'))
+        import flora_season_recipes
+        self.assertEqual(set(flora_season_recipes.SEASON_PALETTES.keys()), {'spring', 'summer', 'autumn', 'winter'})
+
     def test_no_orphaned_scripts_in_repo(self):
         sdir = ss.APP_ROOT / 'scripts'
         pool = ''
