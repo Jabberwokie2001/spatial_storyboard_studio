@@ -237,6 +237,19 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             import studio_job_queue as _jq
             _qp = STUDIO_ROOT / 'ledgers' / 'studio_job_queue.json'
             return self._json(200, {'items': _jq.load_queue(_qp)})
+        if u.path == '/api/bot_tail':
+            _lp = pathlib.Path(os.environ.get('STUDIO_BOT_LOG') or (OUT / 'live_clankers.log'))
+            _lines = []
+            if _lp.is_file() and not _lp.is_symlink():
+                with _lp.open('rb') as _fh:
+                    _fh.seek(0, 2)
+                    _fh.seek(max(0, _fh.tell() - 4096))
+                    _lines = _fh.read().decode('utf-8', errors='replace').splitlines()[-28:]
+            _qp = STUDIO_ROOT / 'ledgers' / 'studio_job_queue.json'
+            _q = json.loads(_qp.read_text(encoding='utf-8-sig')) if _qp.is_file() else []
+            _done = sum(1 for _x in _q if isinstance(_x, dict) and _x.get('status') in ('done', 'pass', 'ok'))
+            _fail = sum(1 for _x in _q if isinstance(_x, dict) and _x.get('status') in ('failed', 'fail', 'error'))
+            return self._json(200, {'total': len(_q), 'done': _done, 'failed': _fail, 'lines': _lines})
         if u.path == '/api/tools':
             return self._json(200, {'tools': TOOL_REGISTRY})
         if u.path == '/api/cards/manifest':
