@@ -121,7 +121,11 @@ bsdf.inputs["Roughness"].default_value = 0.62
 tex_node = nt.nodes.new("ShaderNodeTexImage")
 tex_node.image = bpy.data.images.load(str(TEX))
 nt.links.new(tex_node.outputs["Color"], bsdf.inputs["Base Color"])
-nt.links.new(tex_node.outputs["Alpha"], bsdf.inputs["Alpha"])
+m_cut = nt.nodes.new("ShaderNodeMath")
+m_cut.operation = "GREATER_THAN"
+m_cut.inputs[1].default_value = 0.5
+nt.links.new(tex_node.outputs["Alpha"], m_cut.inputs[0])
+nt.links.new(m_cut.outputs["Value"], bsdf.inputs["Alpha"])
 
 for nm, bm, mat in (("sprig_bark", bm_wood, mat_bark), ("sprig_cards", bm_cards, mat_leaf)):
     me = bpy.data.meshes.new(nm)
