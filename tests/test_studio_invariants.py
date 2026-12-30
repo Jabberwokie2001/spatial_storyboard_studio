@@ -300,6 +300,13 @@ class StudioInvariantTests(unittest.TestCase):
             self.assertGreaterEqual(len(list(flora.glob('shrub_*.glb'))), 16)
             self.assertGreaterEqual(len(list(flora.glob('grass_*.glb'))), 8)
 
+    def test_blender_stone_bridge_asset(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        self.assertTrue((root / 'scripts' / 'blender_stone_bridge.py').is_file())
+        glb = root / 'out' / 'assets' / 'landmarks' / 'stone_arch_bridge.glb'
+        if glb.parent.is_dir():
+            self.assertTrue(glb.is_file())
+
     def test_blender_rich_tree_assets(self):
         root = pathlib.Path(__file__).resolve().parents[1]
         self.assertTrue((root / 'scripts' / 'blender_rich_tree.py').is_file())
