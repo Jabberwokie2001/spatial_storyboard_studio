@@ -503,6 +503,12 @@ class StudioInvariantTests(unittest.TestCase):
             m = json.loads(mp.read_text(encoding='utf-8-sig'))
             assert m['tris'] <= 64 and m['draw_calls'] == 1
 
+    def test_city_grid_and_all_roots(self):
+        import pathlib
+        rt = pathlib.Path(__file__).resolve().parent.parent
+        for fn in ('generate_city_grid.py', 'generate_chester_ns_pack.py', 'generate_dragon_rig.py', 'generate_starter_buildings.py', 'vfx_strip_forge.py'):
+            assert 'STUDIO_ROOT' in (rt / 'scripts' / fn).read_text(encoding='utf-8-sig')
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent
