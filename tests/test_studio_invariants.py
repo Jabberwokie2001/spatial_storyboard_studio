@@ -509,6 +509,12 @@ class StudioInvariantTests(unittest.TestCase):
         for fn in ('generate_city_grid.py', 'generate_chester_ns_pack.py', 'generate_dragon_rig.py', 'generate_starter_buildings.py', 'vfx_strip_forge.py'):
             assert 'STUDIO_ROOT' in (rt / 'scripts' / fn).read_text(encoding='utf-8-sig')
 
+    def test_terrain_and_flight_infra(self):
+        import pathlib
+        rt = pathlib.Path(__file__).resolve().parent.parent
+        for fn in ('generate_terrain_sectors.py', 'generate_flight_infra.py'):
+            assert 'STUDIO_ROOT' in (rt / 'scripts' / fn).read_text(encoding='utf-8-sig')
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent
