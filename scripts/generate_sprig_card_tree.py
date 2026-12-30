@@ -17,17 +17,39 @@ def bake_sprig_rgba(path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     n = 128
     buf = bytearray(n * n * 4)
-    for y in range(n):
-        t = 1.0 - y / float(n - 1)
-        half_w = max(2.0, math.sin(min(1.0, t) * math.pi) * 48.0 * (0.65 + 0.35 * math.sin(t * 28.0)))
-        for x in range(n):
-            dx = abs(x - 64.0)
-            i = (y * n + x) * 4
-            if dx <= 2.2 and 8 <= y <= 124:
-                buf[i:i + 4] = bytes((78, 54, 34, 255))
-            elif dx <= half_w and 8 <= y <= 112:
-                sh = (x + y * 3) % 3
-                buf[i:i + 4] = bytes(((34, 86, 46, 255), (52, 118, 62, 255), (84, 152, 76, 255))[sh])
+    def put(px, py, rgba):
+        ix, iy = int(px), int(py)
+        if 0 <= ix < n and 0 <= iy < n:
+            i = (iy * n + ix) * 4
+            buf[i:i + 4] = bytes(rgba)
+    def draw_seg(x0, y0, x1, y1, r, rgba):
+        steps = max(2, int(max(abs(x1 - x0), abs(y1 - y0)) * 2))
+        for s in range(steps + 1):
+            t = s / float(steps)
+            cx, cy = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+            for oy in range(-r, r + 1):
+                for ox in range(-r, r + 1):
+                    if ox * ox + oy * oy <= r * r:
+                        put(cx + ox, cy + oy, rgba)
+    def stamp_leaf(cx, cy, ang, ln, wid, rgba):
+        ca, sa = math.cos(ang), math.sin(ang)
+        for u in range(int(-ln), int(ln) + 1):
+            q = u / max(1.0, ln)
+            hw = wid * max(0.0, 1.0 - q * q)
+            for v in range(int(-hw), int(hw) + 1):
+                put(cx + u * ca - v * sa, cy + u * sa + v * ca, rgba)
+    draw_seg(64, 122, 64, 22, 1, (76, 52, 33, 255))
+    cols = ((28, 78, 40, 255), (46, 114, 56, 255), (82, 152, 74, 255))
+    for k in range(9):
+        side = -1.0 if k % 2 == 0 else 1.0
+        sy = 108.0 - k * 9.5
+        ang = -math.pi * 0.5 + side * (0.55 + 0.12 * (k % 3))
+        ex, ey = 64.0 + math.cos(ang) * 34.0, sy + math.sin(ang) * 28.0
+        draw_seg(64.0, sy, ex, ey, 1, (72, 50, 32, 255))
+        for j, frac in enumerate((0.42, 0.72, 1.0)):
+            lx, ly = 64.0 + (ex - 64.0) * frac, sy + (ey - sy) * frac
+            stamp_leaf(lx, ly, ang + side * (0.45 - 0.25 * j), 8.5, 4.0, cols[(k + j) % 3])
+    stamp_leaf(64.0, 16.0, -math.pi * 0.5, 9.0, 4.2, cols[2])
     raw = b''.join(b'\x00' + bytes(buf[r * n * 4:(r + 1) * n * 4]) for r in range(n))
     chk = lambda tag, data: struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data) & 0xFFFFFFFF)
     png = b'\x89PNG\r\n\x1a\n' + chk(b'IHDR', struct.pack('>IIBBBBB', n, n, 8, 6, 0, 0, 0)) + chk(b'IDAT', zlib.compress(raw, 6)) + chk(b'IEND', b'')
@@ -39,14 +61,18 @@ def add_crossed_card(bm, uv_layer, ctr: Vector, fwd: Vector, sz: float, rng: ran
     up_ref = Vector((0.0, 0.0, 1.0)) if abs(f.z) < 0.9 else Vector((1.0, 0.0, 0.0))
     side = f.cross(up_ref).normalized()
     up = side.cross(f).normalized()
-    for roll in (0.0, 1.15):
+    base_roll = rng.uniform(0.0, math.pi)
+    for off in (0.0, rng.uniform(0.68, 1.28)):
+        roll = base_roll + off
         cr, sr = math.cos(roll), math.sin(roll)
-        u = (side * cr + up * sr) * (sz * 0.5)
-        v = (-side * sr + up * cr) * (sz * 0.5)
-        c0 = bm.verts.new(ctr - u - v * 0.2)
-        c1 = bm.verts.new(ctr + u - v * 0.2)
-        c2 = bm.verts.new(ctr + u + v * 1.6)
-        c3 = bm.verts.new(ctr - u + v * 1.6)
+        rake = rng.uniform(0.45, 0.88)
+        u = (side * cr + up * sr) * (sz * 0.5 * rng.uniform(0.82, 1.18))
+        v_axis = ((-side * sr + up * cr) * (1.0 - rake) + f * rake).normalized()
+        v = v_axis * (sz * 0.55 * rng.uniform(0.80, 1.22))
+        c0 = bm.verts.new(ctr - u - v * 0.25)
+        c1 = bm.verts.new(ctr + u - v * 0.25)
+        c2 = bm.verts.new(ctr + u + v * 1.55)
+        c3 = bm.verts.new(ctr - u + v * 1.55)
         face = bm.faces.new((c0, c1, c2, c3))
         for loop, uv in zip(face.loops, ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))):
             loop[uv_layer].uv = uv
@@ -83,7 +109,7 @@ pairs = max(1, TARGET_CARDS // 2)
 for i in range(pairs):
     a, b, td = twigs[i % len(twigs)]
     pos = a.lerp(b, rng.random()) + Vector((rng.uniform(-0.22, 0.22), rng.uniform(-0.22, 0.22), rng.uniform(-0.14, 0.18)))
-    add_crossed_card(bm_cards, uv_layer, pos, td + Vector((rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), rng.uniform(-0.2, 0.3))), rng.uniform(0.75, 1.15), rng)
+    add_crossed_card(bm_cards, uv_layer, pos, td + Vector((rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), rng.uniform(-0.2, 0.3))), (1.38 - 0.82 * ((i % 7) / 6.0)) * rng.uniform(0.72, 1.16), rng)
 
 mat_bark = bpy.data.materials.new("sprig_bark")
 mat_bark.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = hex_rgba("#4A3423")
