@@ -292,6 +292,14 @@ class StudioInvariantTests(unittest.TestCase):
         for v in shares.values():
             self.assertTrue(0.15 <= v <= 0.55)
 
+    def test_blender_rich_tree_assets(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        self.assertTrue((root / 'scripts' / 'blender_rich_tree.py').is_file())
+        flora = root / 'out' / 'assets' / 'flora'
+        if flora.is_dir():
+            glbs = list(flora.glob('tree_*.glb'))
+            self.assertGreaterEqual(len(glbs), 12)
+
     def test_no_orphaned_scripts_in_repo(self):
         sdir = ss.APP_ROOT / 'scripts'
         pool = ''
