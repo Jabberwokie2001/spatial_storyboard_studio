@@ -308,6 +308,13 @@ class StudioInvariantTests(unittest.TestCase):
             glbs = list(flora.glob('tree_*.glb'))
             self.assertGreaterEqual(len(glbs), 12)
 
+    def test_neon_viaduct_layout_loaded(self):
+        import sys as _s
+        _s.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'scripts'))
+        import neon_viaduct_layout
+        rows = neon_viaduct_layout.build_neon_viaduct()
+        self.assertGreaterEqual(len(rows), 60)
+
     def test_no_orphaned_scripts_in_repo(self):
         sdir = ss.APP_ROOT / 'scripts'
         pool = ''
