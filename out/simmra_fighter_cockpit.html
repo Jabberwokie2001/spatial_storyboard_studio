@@ -373,7 +373,7 @@ addEventListener("resize", () => { cam.aspect = innerWidth / innerHeight; cam.up
 
 let _mxT = performance.now();
 let _simAcc = 0, _simPrev = performance.now(); window._simTicks = 1;
-const _watTick = () => { if (typeof _watU !== 'undefined') _watU.uTime.value = performance.now() * 0.001; };
+const _watTick = () => { if (typeof _watU !== 'undefined') _watU.uTime.value = performance.now() * 0.001;  if (window._stepWeather) window._stepWeather(); };
 function loop() {
   const _simNow = performance.now(); _simAcc = Math.min(0.1, _simAcc + Math.max(0, (_simNow - _simPrev) / 1000)); _simPrev = _simNow;
   window._simTicks = 0; while (_simAcc >= 1 / 60 && window._simTicks < 4) { _simAcc -= 1 / 60; window._simTicks++; }
@@ -632,21 +632,24 @@ addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && 
   mkW('Dusk', () => _applyLight('dusk'));
   mkW('Night', () => _applyLight('night'));
   mkW('Moon', () => _applyLight('moon'));
-  mkW('Overcast', () => { window._weather = 'overcast'; });
-  mkW('Rain', () => { window._weather = 'rain'; });
-  mkW('Snow', () => { window._weather = 'snow'; });
-  mkW('Clear', () => { window._weather = 'clear'; });
+  const _wxPts = (() => { const n = 360, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = (Math.random() - 0.5) * 260; a[i * 3 + 1] = Math.random() * 140; a[i * 3 + 2] = (Math.random() - 0.5) * 260; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); const m = new THREE.PointsMaterial({ color: 0xcbd5e1, size: 0.7, transparent: true, opacity: 0.78 }); const pts = new THREE.Points(g, m); pts.visible = false; sc.add(pts); return pts; })();
+window._applyWeather = w => { window._weather = w || 'clear'; const fogD = { clear: 0.0011, overcast: 0.0024, rain: 0.0028, snow: 0.0031 }; if (sc.fog) sc.fog.density = fogD[window._weather] || 0.0011; if (window._weather === 'overcast') { sc.background = new THREE.Color(0x64748b); if (sc.fog) sc.fog.color.setHex(0x64748b); } else if (window._weather === 'rain') { sc.background = new THREE.Color(0x334155); if (sc.fog) sc.fog.color.setHex(0x334155); _wxPts.material.color.setHex(0x93c5fd); _wxPts.material.size = 0.55; } else if (window._weather === 'snow') { sc.background = new THREE.Color(0x94a3b8); if (sc.fog) sc.fog.color.setHex(0x94a3b8); _wxPts.material.color.setHex(0xf8fafc); _wxPts.material.size = 1.15; } else if (typeof _applyLight === 'function') { _applyLight(window._envLight || 'day'); } _wxPts.visible = (window._weather === 'rain' || window._weather === 'snow'); };
+window._stepWeather = () => { if (!_wxPts.visible) return; const arr = _wxPts.geometry.attributes.position.array; const sp = window._weather === 'rain' ? 2.6 : 0.45; for (let i = 0; i < arr.length; i += 3) { arr[i + 1] -= sp; if (arr[i + 1] < -10) { arr[i] = px + (Math.random() - 0.5) * 260; arr[i + 1] = py + 95; arr[i + 2] = pz + (Math.random() - 0.5) * 260; } } _wxPts.geometry.attributes.position.needsUpdate = true; };
+mkW('Overcast', () => window._applyWeather('overcast'));
+mkW('Rain', () => window._applyWeather('rain'));
+mkW('Snow', () => window._applyWeather('snow'));
+mkW('Clear', () => window._applyWeather('clear'));
   fetch('/api/environment'+location.search).then(r => r.ok ? r.json() : null).then(ev => { if (!ev) return; if (typeof _wat !== 'undefined' && Number.isFinite(Number(ev.water_level))) _wat.position.y = Number(ev.water_level); if (ev.lighting) _applyLight(String(ev.lighting)); if (ev.weather) window._weather = String(ev.weather); if (Number.isFinite(Number(ev.terrain_amplitude))) { _tAmp = Number(ev.terrain_amplitude); tSl.value = String(_tAmp); tSl.oninput(); } }).catch(() => {});
-  mkW('Scale+', () => { if (window._selObj) { window._selObj.scale.multiplyScalar(1.2); updHud(); } });
-  mkW('Scale-', () => { if (window._selObj) { window._selObj.scale.multiplyScalar(0.83); updHud(); } });
-  mkW('Up+', () => { if (window._selObj) { window._selObj.position.y += 2; updHud(); } });
-  mkW('Dn-', () => { if (window._selObj) { window._selObj.position.y -= 2; updHud(); } });
-  mkW('X+', () => { if (window._selObj) { window._selObj.position.x += 2; updHud(); } });
-  mkW('X-', () => { if (window._selObj) { window._selObj.position.x -= 2; updHud(); } });
-  mkW('Z+', () => { if (window._selObj) { window._selObj.position.z += 2; updHud(); } });
-  mkW('Z-', () => { if (window._selObj) { window._selObj.position.z -= 2; updHud(); } });
-  mkW('Yaw+', () => { if (window._selObj) { window._selObj.rotation.y += 0.25; if (window._selAgent) window._selAgent.yaw = window._selObj.rotation.y; updHud(); } });
-  mkW('Yaw-', () => { if (window._selObj) { window._selObj.rotation.y -= 0.25; if (window._selAgent) window._selAgent.yaw = window._selObj.rotation.y; updHud(); } });
+  mkW('Scale+', () => { const _so = window._selObj || (window._selAgent && window._selAgent.obj); if (_so) { _so.scale.multiplyScalar(1.2); if (window._selAgent && typeof _syncHome === 'function') _syncHome(window._selAgent); updHud(); } });
+  mkW('Scale-', () => { const _so = window._selObj || (window._selAgent && window._selAgent.obj); if (_so) { _so.scale.multiplyScalar(0.83); if (window._selAgent && typeof _syncHome === 'function') _syncHome(window._selAgent); updHud(); } });
+  mkW('Up+', () => { const _so = window._selObj || (window._selAgent && window._selAgent.obj); if (_so) { _so.position.y += 2; if (window._selAgent && typeof _syncHome === 'function') _syncHome(window._selAgent); updHud(); } });
+  mkW('Dn-', () => { const _so = window._selObj || (window._selAgent && window._selAgent.obj); if (_so) { _so.position.y -= 2; if (window._selAgent && typeof _syncHome === 'function') _syncHome(window._selAgent); updHud(); } });
+  mkW('X+', () => { const _so = window._selObj || (window._selAgent && window._selAgent.obj); if (_so) { _so.position.x += 2; if (window._selAgent && typeof _syncHome === 'function') _syncHome(window._selAgent); updHud(); } });
+  mkW('X-', () => { const _so = window._selObj || (window._selAgent && window._selAgent.obj); if (_so) { _so.position.x -= 2; if (window._selAgent && typeof _syncHome === 'function') _syncHome(window._selAgent); updHud(); } });
+  mkW('Z+', () => { const _so = window._selObj || (window._selAgent && window._selAgent.obj); if (_so) { _so.position.z += 2; if (window._selAgent && typeof _syncHome === 'function') _syncHome(window._selAgent); updHud(); } });
+  mkW('Z-', () => { const _so = window._selObj || (window._selAgent && window._selAgent.obj); if (_so) { _so.position.z -= 2; if (window._selAgent && typeof _syncHome === 'function') _syncHome(window._selAgent); updHud(); } });
+  mkW('Yaw+', () => { const _so = window._selObj || (window._selAgent && window._selAgent.obj); if (_so) { _so.rotation.y += 0.25; if (window._selAgent && typeof _syncHome === 'function') _syncHome(window._selAgent); if (window._selAgent) window._selAgent.yaw = window._selObj.rotation.y; updHud(); } });
+  mkW('Yaw-', () => { const _so = window._selObj || (window._selAgent && window._selAgent.obj); if (_so) { _so.rotation.y -= 0.25; if (window._selAgent && typeof _syncHome === 'function') _syncHome(window._selAgent); if (window._selAgent) window._selAgent.yaw = window._selObj.rotation.y; updHud(); } });
   mkW('+Note', async () => { const ag = window._selAgent, o = window._selObj || player, raw = (ag && ag.raw) || {}; const vol = new URLSearchParams(location.search).get('sector') || raw.sector || 'default'; const pos = [+(o.position.x / 0.25).toFixed(2), +(o.position.y / 0.08).toFixed(2), +(o.position.z / 0.25).toFixed(2)]; const txt = prompt('Canvas note for ' + (raw.id || (ag && ag.name) || 'point') + ':'); if (!txt) return; const r = await fetch('/api/notes/spatial', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project: new URLSearchParams(location.search).get('project') || 'sky_mmo', map: new URLSearchParams(location.search).get('map') || new URLSearchParams(location.search).get('sector') || '',  text: txt, spatial_ref: { volume: vol, entity_id: String(raw.id || ''), model: String(raw.model || ''), position: pos } }) }); const st = document.getElementById('stat'); if (st) st.textContent = r.ok ? 'NOTE_SENT' : ('NOTE_ERR_' + r.status); });
   const tSl = document.createElement('input'); tSl.type = 'range'; tSl.min = '0.3'; tSl.max = '2.2'; tSl.step = '0.1'; tSl.value = '1.0'; tSl.title = 'Terrain height'; tSl.style.width = '78px';
   tSl.oninput = () => { _tAmp = Number(tSl.value); for (let i = 0; i < _pos.count; i++) { const vx = _pos.getX(i), vz = _pos.getZ(i); _pos.setY(i, Math.abs(vx) < 38 ? Math.min(-2, _th(vx, vz)) : _th(vx, vz)); } _pos.needsUpdate = true; _tGeo.computeVertexNormals(); };
