@@ -322,6 +322,12 @@ class StudioInvariantTests(unittest.TestCase):
         rows = neon_viaduct_layout.build_neon_viaduct()
         self.assertGreaterEqual(len(rows), 60)
 
+    def test_building_code_tokens_loaded(self):
+        import sys as _s
+        _s.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'scripts'))
+        import building_code_tokens
+        self.assertEqual(len(building_code_tokens.STYLE_PRESETS), 4)
+
     def test_no_orphaned_scripts_in_repo(self):
         sdir = ss.APP_ROOT / 'scripts'
         pool = ''
