@@ -407,6 +407,15 @@ class StudioInvariantTests(unittest.TestCase):
         if dr.is_file():
             assert dr.stat().st_size > 1000
 
+    def test_articulated_hall_assets(self):
+        import pathlib
+        rt = pathlib.Path(__file__).resolve().parent.parent
+        assert (rt / 'scripts' / 'detailed_building_surfaces.py').is_file()
+        assert (rt / 'scripts' / 'export_articulated_building.py').is_file()
+        glb = rt / 'out' / 'assets' / 'landmarks' / 'articulated_hall.glb'
+        if glb.is_file():
+            assert glb.stat().st_size > 5000
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent
