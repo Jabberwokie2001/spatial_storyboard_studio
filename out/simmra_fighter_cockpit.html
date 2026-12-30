@@ -403,7 +403,7 @@ addEventListener("resize", () => { cam.aspect = innerWidth / innerHeight; cam.up
 
 let _mxT = performance.now();
 let _simAcc = 0, _simPrev = performance.now(); window._simTicks = 1;
-const _watTick = () => { const _s = performance.now() * 0.001; if (typeof _watU !== 'undefined') _watU.uTime.value = _s; if (typeof _cloudDeckU !== 'undefined') _cloudDeckU.uTime.value = _s; if (typeof _stepTrails === 'function') _stepTrails(); if (window._stepWeather) window._stepWeather(); };
+const _watTick = () => { const _s = performance.now() * 0.001; if (typeof _watU !== 'undefined') _watU.uTime.value = _s; if (typeof _cloudDeckU !== 'undefined') _cloudDeckU.uTime.value = _s; if (typeof _stepTrails === 'function') _stepTrails(); if (window._stepWeather) window._stepWeather(); if (window._stepLeaves) window._stepLeaves(); };
 function loop() {
   const _simNow = performance.now(); _simAcc = Math.min(0.1, _simAcc + Math.max(0, (_simNow - _simPrev) / 1000)); _simPrev = _simNow;
   window._simTicks = 0; while (_simAcc >= 1 / 60 && window._simTicks < 4) { _simAcc -= 1 / 60; window._simTicks++; }
@@ -689,6 +689,47 @@ mkW('Clear', () => window._applyWeather('clear'));
   const tSl = document.createElement('input'); tSl.type = 'range'; tSl.min = '0.3'; tSl.max = '2.2'; tSl.step = '0.1'; tSl.value = '1.0'; tSl.title = 'Terrain height'; tSl.style.width = '78px';
   tSl.oninput = () => { _tAmp = Number(tSl.value); for (let i = 0; i < _pos.count; i++) { const vx = _pos.getX(i), vz = _pos.getZ(i); _pos.setY(i, Math.abs(vx) < 38 ? Math.min(-2, _th(vx, vz)) : _th(vx, vz)); } _pos.needsUpdate = true; _tGeo.computeVertexNormals(); };
   wBar.appendChild(tSl); var _cSl = document.createElement('input'); _cSl.type = 'range'; _cSl.min = '0'; _cSl.max = '0.95'; _cSl.step = '0.02'; _cSl.value = '0.46'; _cSl.title = 'Cloud cover (clear to overcast)'; _cSl.style.width = '54px'; _cSl.oninput = () => { const v = Number(_cSl.value); if (typeof _cloudDeckU !== 'undefined') _cloudDeckU.uCov.value = v; if (sc.fog) sc.fog.density = 0.0008 + v * 0.0022; }; wBar.appendChild(_cSl);
+const _LEAF_PALS = {
+  autumn: [0xE74C3C, 0xC0392B, 0xD35400, 0xF1C40F, 0xF39C12, 0xE67E22],
+  spring: [0x4A708B, 0x00A896, 0xF8B400, 0x7AAB9E, 0x1ABC9C, 0xC39BD3],
+  summer: [0x1ABC9C, 0x2ECC71, 0x2980B9, 0x9B59B6, 0xC39BD3, 0x3498DB],
+  winter: [0xBDC3C7, 0x34495E, 0x2980B9, 0x9B59B6, 0xC39BD3, 0x3498DB]
+};
+const _lfN = 160, _lfPos = new Float32Array(_lfN * 3), _lfCol = new Float32Array(_lfN * 3), _lfVel = new Float32Array(_lfN * 3);
+const _lfGeo = new THREE.BufferGeometry();
+_lfGeo.setAttribute('position', new THREE.BufferAttribute(_lfPos, 3));
+_lfGeo.setAttribute('color', new THREE.BufferAttribute(_lfCol, 3));
+const _lfPts = new THREE.Points(_lfGeo, new THREE.PointsMaterial({ size: 0.95, vertexColors: true, transparent: true, opacity: 0.92 }));
+_lfPts.visible = false; _lfPts.frustumCulled = false; sc.add(_lfPts);
+let _gustUntil = 0;
+window._triggerGust = (season = 'autumn') => {
+  const pal = _LEAF_PALS[season] || _LEAF_PALS.autumn, tc = new THREE.Color();
+  for (let i = 0; i < _lfN; i++) {
+    _lfPos[i * 3] = px + (Math.random() - 0.5) * 90;
+    _lfPos[i * 3 + 1] = py + 6 + Math.random() * 28;
+    _lfPos[i * 3 + 2] = pz + (Math.random() - 0.5) * 90;
+    _lfVel[i * 3] = 0.35 + Math.random() * 0.45;
+    _lfVel[i * 3 + 1] = -(0.08 + Math.random() * 0.14);
+    _lfVel[i * 3 + 2] = (Math.random() - 0.5) * 0.3;
+    tc.setHex(pal[i % pal.length]);
+    _lfCol[i * 3] = tc.r; _lfCol[i * 3 + 1] = tc.g; _lfCol[i * 3 + 2] = tc.b;
+  }
+  _lfGeo.attributes.position.needsUpdate = true;
+  _lfGeo.attributes.color.needsUpdate = true;
+  _lfPts.visible = true; _gustUntil = performance.now() + 9000;
+};
+window._stepLeaves = () => {
+  if (!_lfPts.visible) return;
+  if (performance.now() > _gustUntil) { _lfPts.visible = false; return; }
+  const t = performance.now() * 0.003;
+  for (let i = 0; i < _lfN; i++) {
+    _lfPos[i * 3] += _lfVel[i * 3] + Math.sin(t + i) * 0.12;
+    _lfPos[i * 3 + 1] += _lfVel[i * 3 + 1];
+    _lfPos[i * 3 + 2] += _lfVel[i * 3 + 2] + Math.cos(t + i * 0.7) * 0.08;
+  }
+  _lfGeo.attributes.position.needsUpdate = true;
+};
+mkW('Gust', () => window._triggerGust('autumn'));
   mkW('+Tree', () => { if (_trM.count >= 260) return; const tx = px - Math.sin(yaw) * 28, tz = pz - Math.cos(yaw) * 28, ty = _th(tx, tz); _dum.position.set(tx, ty + 2.5, tz); _dum.scale.setScalar(1); _dum.updateMatrix(); _trM.setMatrixAt(_trM.count, _dum.matrix); _dum.position.set(tx, ty + 7.5, tz); _dum.updateMatrix(); _cnM.setMatrixAt(_cnM.count, _dum.matrix); _trM.count++; _cnM.count++; _trM.instanceMatrix.needsUpdate = true; _cnM.instanceMatrix.needsUpdate = true; });
   mkW('Clear Units', () => { const list = window._agents || []; const _gone = new Set(list.map(a => a && a.raw && a.raw.id).filter(Boolean)); window._extraPlaced = (window._extraPlaced || []).filter(x => !_gone.has(x.id)); while (list.length) { const a = list.pop(); if (a && a.obj && a.obj.parent) a.obj.parent.remove(a.obj); } while (placeGrp.children.length) { placeGrp.remove(placeGrp.children[0]); } window._selAgent = null; const el = document.getElementById('unitRosterBox'); if (el) el.textContent = '0 units'; });
 mkW('Units', () => { let box = document.getElementById('unitRosterBox'); if (box) { box.remove(); return; } box = document.createElement('div'); box.id = 'unitRosterBox'; box.style.cssText = 'position:fixed;left:12px;top:46px;z-index:25;max-height:52vh;overflow:auto;width:240px;background:rgba(15,23,42,0.92);color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:6px;font:11px monospace'; const draw = () => { box.textContent = ''; const arr = window._agents || []; const hd = document.createElement('div'); hd.style.marginBottom = '4px'; hd.textContent = arr.length + ' units (Focus pauses motion)'; box.appendChild(hd); arr.forEach((a, idx) => { const row = document.createElement('div'); row.style.cssText = 'display:flex;justify-content:space-between;gap:4px;margin:2px 0'; const nm = document.createElement('span'); nm.textContent = (a.name || 'unit') + ' #' + idx; nm.style.overflow = 'hidden'; const btns = document.createElement('span'); btns.style.cssText = 'display:inline-flex;gap:3px'; const fb = document.createElement('button'); fb.type = 'button'; fb.textContent = 'Focus'; fb.onclick = () => { window._dronesOn = false; window._selAgent = a; if (a.obj) { px = a.obj.position.x; py = a.obj.position.y + 3; pz = a.obj.position.z + 16; yaw = 0; } }; const db = document.createElement('button'); db.type = 'button'; db.textContent = 'Del'; db.onclick = () => { if (a.obj && a.obj.parent) a.obj.parent.remove(a.obj); if (a && a.raw && a.raw.id) window._extraPlaced = (window._extraPlaced || []).filter(x => String(x.id) !== String(a.raw.id)); arr.splice(idx, 1); if (window._selAgent === a) window._selAgent = null; draw(); }; btns.append(fb, db); row.append(nm, btns); box.appendChild(row); }); }; draw(); document.body.appendChild(box); });
