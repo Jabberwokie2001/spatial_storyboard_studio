@@ -353,6 +353,24 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             _kept = [x for x in _jqr.load_queue(_qp) if str(x.get('id')) != _jid]
             _jqr.save_queue(_kept, _qp)
             return self._json(200, {'ok': True, 'remaining': len(_kept)})
+        if self.path == '/api/assets/open_blender':
+            body = self._body()
+            aroot = (OUT / 'assets').resolve()
+            rel = str(body.get('glb') or '').lstrip('/\\')
+            target = (OUT / rel).resolve()
+            if target.suffix.lower() != '.glb' or not target.is_file() or target.is_symlink() or not target.resolve().is_relative_to(aroot):
+                return self._json(400, {'error': 'glb must be an existing file under out/assets/'})
+            bl = shutil.which('blender') or os.environ.get('BLENDER_EXE') or ''
+            if not bl:
+                for _cand in sorted(pathlib.Path(r'C:\Program Files\Blender Foundation').glob('Blender*/blender.exe'), reverse=True):
+                    bl = str(_cand)
+                    break
+            if not bl or not pathlib.Path(bl).is_file():
+                return self._json(404, {'error': 'blender executable not found'})
+            ldr = pathlib.Path(tempfile.gettempdir()) / 'studio_open_glb.py'
+            ldr.write_text('import bpy\nbpy.ops.wm.read_factory_settings(use_empty=False)\nfor o in list(bpy.context.scene.objects):\n    bpy.data.objects.remove(o, do_unlink=True)\nbpy.ops.import_scene.gltf(filepath=' + repr(str(target)) + ')\nfor o in bpy.context.scene.objects:\n    o.select_set(o.type == "MESH")\nfor a in bpy.context.screen.areas:\n    if a.type == "VIEW_3D":\n        for r in a.regions:\n            if r.type == "WINDOW":\n                with bpy.context.temp_override(area=a, region=r):\n                    bpy.ops.view3d.view_selected()\n', encoding='utf-8')
+            subprocess.Popen([bl, '--python', str(ldr)])
+            return self._json(200, {'opened': target.relative_to(OUT.resolve()).as_posix()})
         if self.path == '/api/queue/run':
             import sys as _sys_q
             _sys_q.path.insert(0, str(APP_ROOT / 'scripts'))

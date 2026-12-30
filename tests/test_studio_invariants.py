@@ -465,6 +465,15 @@ class StudioInvariantTests(unittest.TestCase):
             m = json.loads(meta_p.read_text(encoding='utf-8'))
             assert m['sector_m'] == 200.0 and m['bridges'] <= 6
 
+    def test_megabuilding_hero_generator(self):
+        import json, pathlib
+        rt = pathlib.Path(__file__).resolve().parent.parent
+        assert (rt / 'scripts' / 'generate_megabuilding_hero.py').is_file()
+        mp = rt / 'out' / 'assets' / 'landmarks' / 'megabuilding_hero.json'
+        if mp.is_file():
+            m = json.loads(mp.read_text(encoding='utf-8'))
+            assert m['stories'] == 48 and m['est_tris'] >= 250000 and m['draw_calls'] == 6
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent
