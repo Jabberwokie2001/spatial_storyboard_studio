@@ -442,6 +442,14 @@ class StudioInvariantTests(unittest.TestCase):
         r = fp.apply_english_nudge(fp.DEFAULTS, 'broader branch structure, less height')
         assert r['spread'] > fp.DEFAULTS['spread'] and r['height_m'] < fp.DEFAULTS['height_m']
 
+    def test_recon_drone_craft_asset(self):
+        import pathlib
+        rt = pathlib.Path(__file__).resolve().parent.parent
+        assert (rt / 'scripts' / 'generate_craft_rig.py').is_file()
+        glb = rt / 'out' / 'assets' / 'crafts' / 'recon_drone_hover.glb'
+        if glb.is_file():
+            assert glb.stat().st_size > 1000
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent

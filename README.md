@@ -63,3 +63,9 @@ python tests/test_studio_invariants.py -v
 - **Evidence classes:** Tag claims as `src` (external docs/references), `obs` (measured test/benchmark outputs), or `ass` (untested hypotheses pending runtime verification).
 
 - **Optional terrain PBR maps (`out/assets/materials/`):** Drop tileable `<stem>_diff.png`, `<stem>_nor_gl.png`, and `<stem>_rough.png` (`forest_floor` default, `rock_face` on `map=chester_ns`) baked via `xirtus/Mapsynth` (`MPL-2.0`, `cargo run --release -- gen --out out/ --mats rock_face,forest_floor`) or CC0 Poly Haven scans; Cockpit tiles them `24x24` automatically and falls back to vertex colors + bump when absent.
+
+## Local Procedural Generators, Scale Contract & Live Bot Tail
+- **Coordinate contract (`scripts/world_scale_contract.py`):** `1.0 u = 1.0 m` float world coordinates (`0.001 m` saved precision), `200.0 m` macro sectors, `1.0 m` nav/terrain samples, and `1.75 m` human NPC reference height.
+- **Buildings & PBR maps:** `scripts/generate_starter_buildings.py` (4 presets), `scripts/detailed_building_surfaces.py` + `scripts/export_articulated_building.py` (`1,060` boxes / `~12.7k` tris across `5` PBR buckets), and `scripts/bake_procedural_pbr_maps.py` (tileable `_diff`, `_rough`, `_nor_gl` maps under `out/assets/materials/`).
+- **Flora, rigs & craft:** `scripts/generate_biome_pack.py` (`georgian_bay`, 12 species), `scripts/generate_chester_ns_pack.py` (`chester_ns`, 12 species), `scripts/generate_hero_leaf_tree.py` (`18,000`-leaf open-grown crown), `scripts/flora_prompt_recipe.py` (slider & plain-English nudges), `scripts/generate_dragon_rig.py`, and `scripts/generate_craft_rig.py` (local spacecraft/drone PBR generator paired with `scripts/blender_motion_clip.py`).
+- **Live Canvas bot feed (`Alt+B`):** Bottom-right `Bots done/total` pill polls `GET /api/bot_tail` for queue counts and the last `4 KB` / `28` lines of `STUDIO_BOT_LOG` (defaults to `out/live_clankers.log`).
