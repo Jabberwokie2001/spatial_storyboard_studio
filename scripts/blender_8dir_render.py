@@ -27,8 +27,9 @@ for o in meshes:
         o.data.materials.append(m)
 sc = bpy.context.scene
 sc.render.engine = 'BLENDER_EEVEE_NEXT' if 'BLENDER_EEVEE_NEXT' in bpy.types.RenderSettings.bl_rna.properties['engine'].enum_items.keys() else 'BLENDER_EEVEE'
-sc.render.resolution_x = 320
-sc.render.resolution_y = 320
+_ssz = max(128, min(1024, int(os.environ.get('SPRITE_SIZE') or 320)))
+sc.render.resolution_x = _ssz
+sc.render.resolution_y = _ssz
 sc.render.film_transparent = True
 w = bpy.data.worlds.new('W')
 w.use_nodes = True
