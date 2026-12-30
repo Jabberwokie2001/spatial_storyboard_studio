@@ -1,8 +1,9 @@
-﻿import json, random
+import json, random
 from pathlib import Path
 import bmesh, bpy
 
-REPO = Path(__file__).resolve().parent.parent
+import os as _os_sr
+REPO = Path(_os_sr.environ['STUDIO_ROOT']) if _os_sr.environ.get('STUDIO_ROOT') else Path(__file__).resolve().parent.parent
 OUT = REPO / "out" / "assets" / "landmarks"
 STORIES = 48
 FLOOR_H = 3.5

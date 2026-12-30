@@ -1,9 +1,10 @@
-﻿import json, math, random, sys
+import json, math, random, sys
 from pathlib import Path
 import bmesh, bpy
 from mathutils import Vector
 
-REPO = Path(__file__).resolve().parent.parent
+import os as _os_sr
+REPO = Path(_os_sr.environ['STUDIO_ROOT']) if _os_sr.environ.get('STUDIO_ROOT') else Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 from blender_rich_tree import add_leaf_blade, add_limb, hex_rgba
 from flora_season_recipes import resolve_flora_form

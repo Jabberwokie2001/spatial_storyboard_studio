@@ -1,7 +1,7 @@
 import os as _os, pathlib as _pl
 STUDIO_ROOT = _pl.Path(_os.environ['STUDIO_ROOT']) if _os.environ.get('STUDIO_ROOT') else _pl.Path(__file__).resolve().parent.parent
 import pathlib, re
-import base64, contextlib, http.server, json, os, socketserver, sys, time, urllib.parse, urllib.request
+import base64, contextlib, http.server, json, os, shutil, socketserver, subprocess, sys, tempfile, time, urllib.parse, urllib.request
 import secrets as _sec_tok
 _TOK_F = STUDIO_ROOT / 'ledgers' / '.studio_token'
 _TOK_F.parent.mkdir(parents=True, exist_ok=True)
@@ -354,7 +354,6 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             _jqr.save_queue(_kept, _qp)
             return self._json(200, {'ok': True, 'remaining': len(_kept)})
         if self.path == '/api/assets/open_blender':
-            body = self._body()
             aroot = (OUT / 'assets').resolve()
             rel = str(body.get('glb') or '').lstrip('/\\')
             target = (OUT / rel).resolve()

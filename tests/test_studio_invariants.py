@@ -474,6 +474,16 @@ class StudioInvariantTests(unittest.TestCase):
             m = json.loads(mp.read_text(encoding='utf-8'))
             assert m['stories'] == 48 and m['est_tris'] >= 250000 and m['draw_calls'] == 6
 
+    def test_open_blender_route_and_studio_root(self):
+        import pathlib
+        r = pathlib.Path(__file__).resolve().parent.parent
+        srv = (r / 'scripts' / 'storyboard_server.py').read_text(encoding='utf-8')
+        assert 'self._body()' not in srv
+        for mod in ('shutil', 'subprocess', 'tempfile'):
+            assert mod in srv
+        for g in ('generate_city_sector.py', 'generate_megabuilding_hero.py', 'generate_craft_rig.py', 'generate_biome_pack.py', 'generate_hero_leaf_tree.py'):
+            assert 'STUDIO_ROOT' in (r / 'scripts' / g).read_text(encoding='utf-8')
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent

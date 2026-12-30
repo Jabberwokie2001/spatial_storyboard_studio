@@ -3,7 +3,8 @@ from pathlib import Path
 import bmesh, bpy
 from mathutils import Matrix
 
-REPO = Path(__file__).resolve().parent.parent
+import os as _os_sr
+REPO = Path(_os_sr.environ['STUDIO_ROOT']) if _os_sr.environ.get('STUDIO_ROOT') else Path(__file__).resolve().parent.parent
 OUT = REPO / "out" / "assets" / "crafts"
 
 def build_craft_recipe(prompt: str = "") -> dict:
