@@ -46,4 +46,5 @@ def build_vfx_strip(kind: str = "thruster_plume", frames: int = 8, fw: int = 96,
     return meta
 
 if __name__ == "__main__":
-    print(json.dumps(build_vfx_strip(sys.argv[1] if len(sys.argv) > 1 else "thruster_plume"), separators=(",", ":")))
+    print(json.dumps(build_vfx_strip(sys.argv[1] if len(sys.argv) > 1 else "thruster_plume"), separators=(",", ":")))
+

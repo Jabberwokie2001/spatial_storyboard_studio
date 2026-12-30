@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 import bmesh, bpy
 
 REPO = Path(__file__).resolve().parent.parent

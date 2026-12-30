@@ -1,4 +1,4 @@
-﻿DEFAULTS = {
+DEFAULTS = {
     "height_m": 6.4,
     "spread": 0.68,
     "branch_density": 3,

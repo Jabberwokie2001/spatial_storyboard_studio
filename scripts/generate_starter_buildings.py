@@ -1,4 +1,4 @@
-﻿import json, math, sys
+import json, math, sys
 from pathlib import Path
 import bmesh, bpy
 from mathutils import Matrix

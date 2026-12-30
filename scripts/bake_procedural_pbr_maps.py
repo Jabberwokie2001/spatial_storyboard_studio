@@ -1,4 +1,4 @@
-﻿import pathlib
+import pathlib
 import numpy as np
 from PIL import Image
 
