@@ -484,6 +484,15 @@ class StudioInvariantTests(unittest.TestCase):
         for g in ('generate_city_sector.py', 'generate_megabuilding_hero.py', 'generate_craft_rig.py', 'generate_biome_pack.py', 'generate_hero_leaf_tree.py'):
             assert 'STUDIO_ROOT' in (r / 'scripts' / g).read_text(encoding='utf-8')
 
+    def test_sprig_card_tree_asset(self):
+        import pathlib
+        rt = pathlib.Path(__file__).resolve().parent.parent
+        src = (rt / 'scripts' / 'generate_sprig_card_tree.py').read_text(encoding='utf-8-sig')
+        assert 'STUDIO_ROOT' in src and 'TARGET_CARDS = 200' in src
+        glb = rt / 'out' / 'assets' / 'flora' / 'sprig_card_tree.glb'
+        if glb.is_file():
+            assert 1000 < glb.stat().st_size < 250000
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent
