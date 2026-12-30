@@ -11,5 +11,10 @@
 - **Confirmed artifact pruning:** `POST /api/cards/manifest` deletes a folder under `out/cards/<stem>/` only after resolving it inside `OUT/cards/` and verifying `X-Studio-Confirm: delete`.
 - **Recommended container isolation:** When testing untrusted prompts, external repos, or automated screenshot audits, run `scripts/storyboard_server.py` inside a rootless container with only `./out` and `./ledgers` mounted, `--cap-drop=ALL`, `--security-opt=no-new-privileges`, and `--network=none` whenever outbound calls are unnecessary.
 
+## Three-Tier Bot & Workspace Boundary
+- **Promoted repository (`spatial-storyboard-studio`):** Public/canonical checkout updated only after review, invariant checks (`python tests/test_studio_invariants.py`), and explicit promotion.
+- **Bot sandbox worktree (`studio-bot-wt`, branch `bot/sandbox`):** Mounted as `/workspace` inside the `studio_worker` container; automated builders write candidate code here (capped at 2 retry attempts per task) and read task cards from read-only `/queue`, writing review notes to `/outbox/`.
+- **Host governance & triage root (outside git export):** Intake sieving strips ANSI escapes and UTF-8 BOMs, limits queued cards to `.json`, `.md`, and `.txt` at `<= 64 KB`, and quarantines rejected inputs separately from both git trees. Because a separate folder alone does not isolate host processes, untrusted execution runs inside `studio_worker` and host-side task runners must verify `target` resolves strictly inside the bot worktree.
+
 ## Reporting a Vulnerability
 Please report security issues privately through GitHub Security Advisories on this repository before opening a public issue, including reproduction steps and the commit SHA.
