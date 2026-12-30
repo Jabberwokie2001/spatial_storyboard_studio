@@ -416,6 +416,23 @@ class StudioInvariantTests(unittest.TestCase):
         if glb.is_file():
             assert glb.stat().st_size > 5000
 
+    def test_hero_leaf_tree_asset(self):
+        import pathlib
+        rt = pathlib.Path(__file__).resolve().parent.parent
+        assert (rt / 'scripts' / 'generate_hero_leaf_tree.py').is_file()
+        glb = rt / 'out' / 'assets' / 'flora' / 'hero_leaf_tree_12k.glb'
+        if glb.is_file():
+            assert glb.stat().st_size > 10000
+
+    def test_world_scale_contract(self):
+        import pathlib, sys
+        rt = pathlib.Path(__file__).resolve().parent.parent
+        sys.path.insert(0, str(rt / 'scripts'))
+        import world_scale_contract as wc
+        assert wc.WORLD_UNIT_M == 1.0 and wc.HUMAN_NPC_H_M == 1.75
+        sx, sz, lx, lz = wc.world_to_sector(203.175, -14.28)
+        assert wc.sector_to_world(sx, sz, lx, lz) == (203.175, -14.28)
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent
