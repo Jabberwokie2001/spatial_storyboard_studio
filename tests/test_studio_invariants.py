@@ -493,6 +493,16 @@ class StudioInvariantTests(unittest.TestCase):
         if glb.is_file():
             assert 1000 < glb.stat().st_size < 250000
 
+    def test_baked_facade_tower_asset(self):
+        import json, pathlib
+        rt = pathlib.Path(__file__).resolve().parent.parent
+        src = (rt / 'scripts' / 'generate_baked_facade_tower.py').read_text(encoding='utf-8-sig')
+        assert 'STUDIO_ROOT' in src and 'TIERS =' in src
+        mp = rt / 'out' / 'assets' / 'landmarks' / 'baked_facade_tower.json'
+        if mp.is_file():
+            m = json.loads(mp.read_text(encoding='utf-8-sig'))
+            assert m['tris'] <= 64 and m['draw_calls'] == 1
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent
