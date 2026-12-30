@@ -88,6 +88,6 @@ for k, bm in buckets.items():
 OUT.mkdir(parents=True, exist_ok=True)
 glb = OUT / "city_sector_0_0.glb"
 bpy.ops.export_scene.gltf(filepath=str(glb), export_format="GLB", export_yup=True, export_apply=True)
-meta = {"sector": [0, 0], "sector_m": SECTOR_M, "boxes": boxes, "est_tris": boxes * 12, "bridges": bridges, "bridge_ceil_m": max_bridge_z, "bytes": glb.stat().st_size}
+meta = {"sector": [0, 0], "sector_m": SECTOR_M, "boxes": boxes, "est_tris": boxes * 12, "bridges": bridges, "bridge_ceil_m": max_bridge_z, "aabbs": [[round(t[2], 2), round(t[3], 2), round(t[4] * 0.56, 2), round(t[5] * 0.56, 2), round(t[6], 2)] for t in towers], "bytes": glb.stat().st_size}
 (OUT / "city_sector_0_0.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
 print("CITY_SECTOR_OK", boxes, bridges, glb.stat().st_size)

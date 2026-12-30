@@ -660,7 +660,7 @@ addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && 
   });
   const wBar = document.createElement('div');
   wBar.style.cssText = 'margin-top:8px;padding-top:8px;border-top:1px solid #334155;display:flex;flex-wrap:wrap;gap:4px';
-  function mkW(lbl, fn) { const b = document.createElement('button'); b.type = 'button'; b.textContent = lbl; b.style.fontSize = '10px'; b.onclick = fn; wBar.appendChild(b); }
+  const _mkGrpHdr = { 'Water+': 'World', 'Day': 'Sky', 'Scale+': 'Transform', 'Save': 'File' }; function mkW(lbl, fn) { if (_mkGrpHdr[lbl] && typeof wRow !== 'undefined' && wRow) { const g = document.createElement('div'); g.textContent = _mkGrpHdr[lbl]; g.style.cssText = 'flex-basis:100%;font-size:9px;letter-spacing:0.06em;text-transform:uppercase;color:#94a3b8;margin-top:4px'; wRow.appendChild(g); } const b = document.createElement('button'); b.type = 'button'; b.textContent = lbl; b.style.fontSize = '10px'; b.onclick = fn; wBar.appendChild(b); }
   mkW('Water+', () => { if (typeof _wat !== 'undefined') _wat.position.y += 0.8; });
   mkW('Water-', () => { if (typeof _wat !== 'undefined') _wat.position.y -= 0.8; });
   window._envLight = 'day';
