@@ -394,6 +394,19 @@ class StudioInvariantTests(unittest.TestCase):
         strays = [n.name for n in t.body if isinstance(n, ast.FunctionDef) and n.name.startswith('test_') and n.name not in wrapped]
         self.assertEqual(strays, [], f'top-level tests skipped by unittest: {strays}')
 
+    def test_chester_ns_and_dragon_assets(self):
+        import json, pathlib
+        rt = pathlib.Path(__file__).resolve().parent.parent
+        assert (rt / 'scripts' / 'generate_chester_ns_pack.py').is_file()
+        assert (rt / 'scripts' / 'generate_dragon_rig.py').is_file()
+        cmf = rt / 'out' / 'assets' / 'flora' / 'chester_ns' / 'manifest.json'
+        if cmf.is_file():
+            mf = json.loads(cmf.read_text(encoding='utf-8'))
+            assert mf['biome'] == 'chester_ns' and mf['species_count'] == 12
+        dr = rt / 'out' / 'assets' / 'creatures' / 'dragon_hover.glb'
+        if dr.is_file():
+            assert dr.stat().st_size > 1000
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent
