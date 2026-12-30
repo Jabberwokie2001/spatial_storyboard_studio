@@ -292,6 +292,14 @@ class StudioInvariantTests(unittest.TestCase):
         for v in shares.values():
             self.assertTrue(0.15 <= v <= 0.55)
 
+    def test_blender_rich_understory_assets(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        self.assertTrue((root / 'scripts' / 'blender_rich_understory.py').is_file())
+        flora = root / 'out' / 'assets' / 'flora'
+        if flora.is_dir():
+            self.assertGreaterEqual(len(list(flora.glob('shrub_*.glb'))), 16)
+            self.assertGreaterEqual(len(list(flora.glob('grass_*.glb'))), 8)
+
     def test_blender_rich_tree_assets(self):
         root = pathlib.Path(__file__).resolve().parents[1]
         self.assertTrue((root / 'scripts' / 'blender_rich_tree.py').is_file())
