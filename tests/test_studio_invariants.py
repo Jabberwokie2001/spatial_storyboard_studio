@@ -355,6 +355,8 @@ class StudioInvariantTests(unittest.TestCase):
         from building_code_tokens import STYLE_PRESETS
         assert (rt / 'scripts' / 'generate_starter_buildings.py').is_file()
         lm = rt / 'out' / 'assets' / 'landmarks'
+        if not any((lm / f'{n}.json').is_file() for n in STYLE_PRESETS):
+            self.skipTest('generated buildings not present (out/assets is gitignored)')
         for name in STYLE_PRESETS:
             glb = lm / f'{name}.glb'
             meta = json.loads((lm / f'{name}.json').read_text(encoding='utf-8'))
@@ -369,6 +371,8 @@ class StudioInvariantTests(unittest.TestCase):
         from flora_season_recipes import FLORA_ARCHETYPES
         assert (rt / 'scripts' / 'generate_biome_flora.py').is_file()
         fd = rt / 'out' / 'assets' / 'flora'
+        if not any((fd / f'{n}.json').is_file() for n in FLORA_ARCHETYPES):
+            self.skipTest('generated flora not present (out/assets is gitignored)')
         for name in FLORA_ARCHETYPES:
             glb = fd / f'{name}.glb'
             meta = json.loads((fd / f'{name}.json').read_text(encoding='utf-8'))
@@ -380,6 +384,8 @@ class StudioInvariantTests(unittest.TestCase):
         rt = pathlib.Path(__file__).resolve().parent.parent
         assert (rt / 'scripts' / 'generate_biome_pack.py').is_file()
         fd = rt / 'out' / 'assets' / 'flora'
+        if not (fd / 'manifest.json').is_file():
+            self.skipTest('generated biome pack not present (out/assets is gitignored)')
         mf = json.loads((fd / 'manifest.json').read_text(encoding='utf-8'))
         assert mf['species_count'] == 12 and len(mf['items']) == 12
         for item in mf['items']:

@@ -93,7 +93,7 @@ const DEFAULT_DATA={nodes:[
 
 let state=JSON.parse(localStorage.getItem('aether_infinite_board_v1')||'null')||JSON.parse(JSON.stringify(DEFAULT_DATA));
 
-function save(){const b=document.getElementById('syncBadge');if(b)b.textContent='Saving...';try{localStorage.setItem('aether_proj_'+curProj,JSON.stringify(state));}catch(e){}fetch('/api/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({project:curProj,state})}).then(()=>{if(b)b.textContent='Disk Synced ✓';}).catch(()=>{if(b)b.textContent='Local Only';});}
+function save(){const b=document.getElementById('syncBadge');if(b)b.textContent='Saving...';try{localStorage.setItem('aether_proj_'+curProj,JSON.stringify(state));}catch(e){}fetch('/api/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({project:curProj,state})}).then(r=>{if(b)b.textContent=r.ok?'Disk Synced ✓':'NOT saved to disk ('+r.status+')';}).catch(()=>{if(b)b.textContent='Local Only';});}
 
 function applyCam(){world.style.transform='translate('+cam.x+'px,'+cam.y+'px) scale('+cam.z+')';document.getElementById('zoomLbl').textContent=Math.round(cam.z*100)+'%';}
 
@@ -130,7 +130,7 @@ let curProj='sky_mmo';async function switchProject(k){curProj=k;if(typeof loadLi
 
 function importBoard(inp){const f=inp.files&&inp.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{try{const d=JSON.parse(ev.target.result);if(Array.isArray(d.nodes)){state=d;save();render();}}catch(e){alert('Invalid JSON: '+e);}};r.readAsText(f);}
 
-addEventListener('beforeunload',()=>{try{navigator.sendBeacon('/api/state',new Blob([JSON.stringify({project:curProj,state})],{type:'application/json'}));}catch(e){}});
+
 
 function exportBoard(){const b=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='aether_infinite_storyboard.json';a.click();}
 
@@ -655,10 +655,10 @@ sync();
   runB.onclick = async () => {
     runB.disabled = true; runB.textContent = 'Running...';
     try {
-      const sr0 = await fetch('/api/state');
+      const sr0 = await fetch('/api/state?project=' + encodeURIComponent(curProj));
       if (sr0.ok && typeof state !== 'undefined') {
-        const sd0 = await sr0.json(); const pk0 = sd0.active || 'default';
-        const srvN = (sd0.projects && sd0.projects[pk0] && sd0.projects[pk0].nodes) || [];
+        const sd0 = await sr0.json();
+        const srvN = (sd0.state && sd0.state.nodes) || [];
         const seen = new Set((state.nodes || []).map(x => String(x.id)));
         srvN.forEach(sn => { if (sn && sn.id && !seen.has(String(sn.id))) { state.nodes.push(sn); seen.add(String(sn.id)); } });
       }

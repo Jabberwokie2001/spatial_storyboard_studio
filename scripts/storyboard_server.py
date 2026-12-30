@@ -3,7 +3,12 @@ STUDIO_ROOT = _pl.Path(_os.environ['STUDIO_ROOT']) if _os.environ.get('STUDIO_RO
 import pathlib, re
 import base64, contextlib, http.server, json, os, socketserver, sys, time, urllib.parse, urllib.request
 import secrets as _sec_tok
-STUDIO_TOKEN = _sec_tok.token_urlsafe(24)
+_TOK_F = STUDIO_ROOT / 'ledgers' / '.studio_token'
+_TOK_F.parent.mkdir(parents=True, exist_ok=True)
+if not (_TOK_F.is_file() and len(_TOK_F.read_text(encoding='ascii').strip()) >= 24):
+    _TOK_F.write_text(_sec_tok.token_urlsafe(24), encoding='ascii')
+    _TOK_F.chmod(0o600)
+STUDIO_TOKEN = _TOK_F.read_text(encoding='ascii').strip()
 _TOK_TAG = f'<script>(function(){{const T={STUDIO_TOKEN!r},F=window.fetch;window.fetch=function(u,o){{o=Object.assign({{}},o||{{}});if(String(o.method||"GET").toUpperCase()==="POST"){{const h=new Headers(o.headers||{{}});h.set("X-Studio-Token",T);o.headers=h;}}return F.call(this,u,o);}};}})();</script>'
 msvcrt = __import__('msvcrt') if os.name == 'nt' else None
 fcntl = __import__('fcntl') if os.name != 'nt' else None
@@ -215,7 +220,12 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path)
         if u.path == '/api/state':
             proj = urllib.parse.parse_qs(u.query).get('project', ['sky_mmo'])[0]
-            return self._json(200, {'project': proj, 'state': load_db().get('projects', {}).get(proj)})
+            def _seen(db):
+                st = db.get('projects', {}).get(proj)
+                for x in (st or {}).get('nodes') or []:
+                    x.pop('unseen', None)
+                return st
+            return self._json(200, {'project': proj, 'state': update_db(_seen)})
         def _env_ledger_file(_stem, _pr, _mp):
             _spr = re.sub(r'[^a-zA-Z0-9_-]+', '_', str(_pr or 'sky_mmo')).strip('_') or 'sky_mmo'
             _smp = re.sub(r'[^a-zA-Z0-9_-]+', '_', str(_mp or '')).strip('_')
@@ -378,16 +388,13 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             _eid = str(_sref.get('entity_id') or '')[:120]
             _mdl = str(_sref.get('model') or '')[:200]
             _pos = [float(v) for v in (_sref.get('position') or [0, 0, 0])[:3]]
-            _sf = STUDIO_ROOT / 'ledgers' / 'storyboard_state.json'
-            _db = json.loads(_sf.read_text(encoding='utf-8')) if _sf.exists() else {'active': 'default', 'projects': {'default': {'nodes': [], 'edges': []}}}
             _pk = str(body.get('project') or 'sky_mmo')
-            _proj = _db.setdefault('projects', {}).setdefault(_pk, {'nodes': [], 'edges': []})
-            _nds = _proj.setdefault('nodes', [])
-            _nid = f'note_{int(time.time() * 1000) % 99999999}'
+            _nid = f'note_{time.time_ns()}'
             _ref_line = f'[ref vol={_vol} id={_eid or "none"} pos={_pos} model={_mdl or "none"}]'
-            _nds.append({'id': _nid, 'x': 120 + (len(_nds) % 6) * 60, 'y': 120 + (len(_nds) % 4) * 50, 't': f'Note: {_eid or _vol}', 'img': '', 'txt': _ref_line + '\n' + _ntxt, 'spatial_ref': {'volume': _vol, 'entity_id': _eid, 'model': _mdl, 'position': _pos}, 'st': ''})
-            _sf.parent.mkdir(parents=True, exist_ok=True)
-            _sf.write_text(json.dumps(_db, indent=2), encoding='utf-8')
+            def _add_note(db):
+                _nds = db.setdefault('projects', {}).setdefault(_pk, {'nodes': [], 'edges': []}).setdefault('nodes', [])
+                _nds.append({'id': _nid, 'x': 120 + (len(_nds) % 6) * 60, 'y': 120 + (len(_nds) % 4) * 50, 't': f'Note: {_eid or _vol}', 'img': '', 'txt': _ref_line + '\n' + _ntxt, 'spatial_ref': {'volume': _vol, 'entity_id': _eid, 'model': _mdl, 'position': _pos}, 'st': '', 'unseen': True})
+            update_db(_add_note)
             return self._json(200, {'ok': True, 'id': _nid, 'project': _pk})
         if self.path == '/api/placements':
             raw = body.get('items') if isinstance(body, dict) else []
@@ -516,7 +523,14 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             return self._json(200, {'ok': True, 'subfolder': sub, 'moved': new_rel})
         if self.path == '/api/state':
             def _mut(db):
-                db.setdefault('projects', {})[body.get('project', 'sky_mmo')] = body.get('state', {})
+                pk = body.get('project', 'sky_mmo')
+                new = body.get('state', {})
+                old = (db.setdefault('projects', {}).get(pk) or {}).get('nodes') or []
+                have = {x.get('id') for x in new.get('nodes') or []}
+                keep = [x for x in old if x.get('unseen') and x.get('id') not in have]
+                if keep:
+                    new['nodes'] = list(new.get('nodes') or []) + keep
+                db['projects'][pk] = new
             update_db(_mut)
             return self._json(200, {'ok': True})
         if self.path == '/api/slice_disk':

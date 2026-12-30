@@ -1,4 +1,5 @@
-﻿from pathlib import Path
+import json, os
+from pathlib import Path
 import bmesh, bpy
 from mathutils import Matrix
 
@@ -28,7 +29,9 @@ PBR = {
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.unit_settings.system = "METRIC"
-    r = build_craft_recipe("sleeker wider")
+    r = build_craft_recipe(os.environ.get("CRAFT_PROMPT", "sleeker wider"))
+    if os.environ.get("CRAFT_RECIPE_JSON"):
+        r.update(json.loads(os.environ["CRAFT_RECIPE_JSON"]))
     hl, hw, ws, pods = r["hull_len_m"], r["hull_w_m"], r["wingspan_m"], r["pods"]
     parts = [
         ("craft_fuselage", "alloy", (0.0, 0.0, 1.1), (hw, hl * 0.72, 0.92)),
