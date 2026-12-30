@@ -3,6 +3,9 @@ import copy, json, pathlib
 SCENE_VERSION = 1
 
 def resolve_model_path(entity_id='', model='', kind=''):
+    _raw = str(model or '').replace('\\', '/').strip()
+    if _raw.startswith('/') or ':' in _raw or '..' in _raw.split('/'):
+        model = ''
     raw = str(model or '').strip().replace('\\', '/').lstrip('/')
     if raw.startswith('out/'):
         raw = raw[4:]

@@ -427,6 +427,11 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             update_db(_add_note)
             return self._json(200, {'ok': True, 'id': _nid, 'project': _pk})
         if self.path == '/api/placements':
+            import sys as _sys_sc
+            _sys_sc.path.insert(0, str(APP_ROOT / 'scripts'))
+            import scene_schema as _sc
+            if isinstance(body.get('items'), list):
+                body = dict(body, items=_sc.to_placements(_sc.from_placements(body['items'], sector=str(body.get('sector') or body.get('map') or ''))))
             raw = body.get('items') if isinstance(body, dict) else []
             items = []
             for idx, it in enumerate(raw if isinstance(raw, list) else []):
