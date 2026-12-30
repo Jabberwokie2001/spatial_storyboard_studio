@@ -348,6 +348,52 @@ class StudioInvariantTests(unittest.TestCase):
         test_puffer_env_stub_reset_step_respawn()
 
 
+    def test_starter_buildings_assets(self):
+        import json, pathlib, sys
+        rt = pathlib.Path(__file__).resolve().parent.parent
+        sys.path.insert(0, str(rt / 'scripts'))
+        from building_code_tokens import STYLE_PRESETS
+        assert (rt / 'scripts' / 'generate_starter_buildings.py').is_file()
+        lm = rt / 'out' / 'assets' / 'landmarks'
+        for name in STYLE_PRESETS:
+            glb = lm / f'{name}.glb'
+            meta = json.loads((lm / f'{name}.json').read_text(encoding='utf-8'))
+            assert glb.is_file() and glb.stat().st_size > 1000
+            assert meta['preset'] == name and meta['glb'] == glb.name
+            assert 0.5 <= float(meta['scale_m']) <= 40.0
+
+    def test_biome_flora_assets(self):
+        import json, pathlib, sys
+        rt = pathlib.Path(__file__).resolve().parent.parent
+        sys.path.insert(0, str(rt / 'scripts'))
+        from flora_season_recipes import FLORA_ARCHETYPES
+        assert (rt / 'scripts' / 'generate_biome_flora.py').is_file()
+        fd = rt / 'out' / 'assets' / 'flora'
+        for name in FLORA_ARCHETYPES:
+            glb = fd / f'{name}.glb'
+            meta = json.loads((fd / f'{name}.json').read_text(encoding='utf-8'))
+            assert glb.is_file() and glb.stat().st_size > 1000
+            assert meta['archetype'] == name and 0.2 <= float(meta['scale_m']) <= 40.0
+
+    def test_biome_pack_manifest(self):
+        import json, pathlib
+        rt = pathlib.Path(__file__).resolve().parent.parent
+        assert (rt / 'scripts' / 'generate_biome_pack.py').is_file()
+        fd = rt / 'out' / 'assets' / 'flora'
+        mf = json.loads((fd / 'manifest.json').read_text(encoding='utf-8'))
+        assert mf['species_count'] == 12 and len(mf['items']) == 12
+        for item in mf['items']:
+            glb = fd / mf['biome'] / item['layer'] / item['species'] / f"{item['species']}.glb"
+            assert glb.is_file() and glb.stat().st_size == item['bytes']
+
+
+    def test_no_top_level_skipped_tests(self):
+        import ast, pathlib
+        wrapped = {'test_boundary_edge_tuples_and_ledgers', 'test_puffer_env_stub_reset_step_respawn'}
+        t = ast.parse(pathlib.Path(__file__).read_text(encoding='utf-8'))
+        strays = [n.name for n in t.body if isinstance(n, ast.FunctionDef) and n.name.startswith('test_') and n.name not in wrapped]
+        self.assertEqual(strays, [], f'top-level tests skipped by unittest: {strays}')
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent
@@ -381,45 +427,10 @@ def test_puffer_env_stub_reset_step_respawn():
     assert obs3[6] == 0.0
 
 
-def test_starter_buildings_assets():
-    import json, pathlib, sys
-    rt = pathlib.Path(__file__).resolve().parent.parent
-    sys.path.insert(0, str(rt / 'scripts'))
-    from building_code_tokens import STYLE_PRESETS
-    assert (rt / 'scripts' / 'generate_starter_buildings.py').is_file()
-    lm = rt / 'out' / 'assets' / 'landmarks'
-    for name in STYLE_PRESETS:
-        glb = lm / f'{name}.glb'
-        meta = json.loads((lm / f'{name}.json').read_text(encoding='utf-8'))
-        assert glb.is_file() and glb.stat().st_size > 1000
-        assert meta['preset'] == name and meta['glb'] == glb.name
-        assert 0.5 <= float(meta['scale_m']) <= 40.0
 
 
-def test_biome_flora_assets():
-    import json, pathlib, sys
-    rt = pathlib.Path(__file__).resolve().parent.parent
-    sys.path.insert(0, str(rt / 'scripts'))
-    from flora_season_recipes import FLORA_ARCHETYPES
-    assert (rt / 'scripts' / 'generate_biome_flora.py').is_file()
-    fd = rt / 'out' / 'assets' / 'flora'
-    for name in FLORA_ARCHETYPES:
-        glb = fd / f'{name}.glb'
-        meta = json.loads((fd / f'{name}.json').read_text(encoding='utf-8'))
-        assert glb.is_file() and glb.stat().st_size > 1000
-        assert meta['archetype'] == name and 0.2 <= float(meta['scale_m']) <= 40.0
 
 
-def test_biome_pack_manifest():
-    import json, pathlib
-    rt = pathlib.Path(__file__).resolve().parent.parent
-    assert (rt / 'scripts' / 'generate_biome_pack.py').is_file()
-    fd = rt / 'out' / 'assets' / 'flora'
-    mf = json.loads((fd / 'manifest.json').read_text(encoding='utf-8'))
-    assert mf['species_count'] == 12 and len(mf['items']) == 12
-    for item in mf['items']:
-        glb = fd / mf['biome'] / item['layer'] / item['species'] / f"{item['species']}.glb"
-        assert glb.is_file() and glb.stat().st_size == item['bytes']
 
 
 if __name__ == "__main__":
