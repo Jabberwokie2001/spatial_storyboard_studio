@@ -262,6 +262,19 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             return self._json(200, {'total': len(_q), 'done': _done, 'failed': _fail, 'lines': _lines})
         if u.path == '/api/tools':
             return self._json(200, {'tools': TOOL_REGISTRY})
+        if u.path == '/api/assets/index':
+            aroot = (OUT / 'assets').resolve()
+            croot = (OUT / 'cards').resolve()
+            items = []
+            if aroot.is_dir():
+                for g in sorted(aroot.rglob('*.glb')):
+                    if g.is_symlink() or not g.resolve().is_relative_to(aroot):
+                        continue
+                    rel = g.relative_to(OUT.resolve()).as_posix()
+                    cdir = croot / g.stem
+                    pngs = sorted(x.relative_to(OUT.resolve()).as_posix() for x in cdir.glob('*.png') if not x.is_symlink()) if cdir.is_dir() else []
+                    items.append({'stem': g.stem, 'glb': rel, 'bytes': g.stat().st_size, 'img': pngs[0] if pngs else '', 'views': pngs})
+            return self._json(200, {'count': len(items), 'items': items})
         if u.path == '/api/cards/manifest':
             croot = (OUT / 'cards').resolve()
             rows = []
