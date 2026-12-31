@@ -4,16 +4,16 @@
 <meta charset="utf-8"/>
 <title>Infinite Field Demo (Pure WebGL2)</title>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#0b1320;color:#e2e8f0;font:12px monospace}
+  html,body{margin:0;height:100%;overflow:hidden;background:#1b2c3b;color:#e2e8f0;font:12px monospace}
   canvas{display:block;width:100vw;height:100vh;cursor:crosshair}
   #hud{position:fixed;top:10px;left:10px;background:rgba(11,19,32,.78);border:1px solid #334155;border-radius:6px;padding:7px 10px;pointer-events:none}
 </style>
 </head>
 <body>
-<div id="hud">WASD move | Drag look | Click tree to chop | 60,000 wrapped grass blades | <span id="st"></span></div>
+<div id="hud">WASD move | Drag look | Click to chop nearest tree | 60,000 wrapped grass blades | <span id="st"></span></div>
 <canvas id="c"></canvas>
 <script>
-const SECTOR_M = 200.0, BLADES = 60000, RING_M = 110.0;
+const SECTOR_M = 200.0, BLADES = 60000, RING_M = 110.0, HALF_R = 55.0;
 const DKEY = 'studio_infinite_field_deltas_v1';
 const deltas = JSON.parse(localStorage.getItem(DKEY) || '{}');
 const saveDeltas = () => localStorage.setItem(DKEY, JSON.stringify(deltas));
@@ -24,11 +24,51 @@ const hash2 = (ix, iz, seed = 1337) => {
   return ((n ^ (n >>> 16)) & 0xFFFFFF) / 0x1000000;
 };
 const cv = document.getElementById('c');
+const st = document.getElementById('st');
 const gl = cv.getContext('webgl2');
 const resize = () => { cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; gl.viewport(0, 0, cv.width, cv.height); };
 addEventListener('resize', resize); resize();
-const comp = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
-const prog = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, comp(gl.VERTEX_SHADER, vs)); gl.attachShader(p, comp(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); return p; };
+const comp = (t, s) => {
+  const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) st.textContent = 'SH_ERR: ' + gl.getShaderInfoLog(sh);
+  return sh;
+};
+const prog = (vs, fs) => {
+  const p = gl.createProgram();
+  gl.attachShader(p, comp(gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, comp(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  return p;
+};
+const elevGLSL = `float elev(float x, float z) {
+  return 9.5 * sin(x * 0.011) * cos(z * 0.011) + 4.2 * sin(x * 0.023 + z * 0.019 + 0.7) + 1.6 * cos(x * 0.053 - z * 0.047);
+}`;
+const tVS = `#version 300 es
+precision highp float;
+layout(location=0) in vec2 aXZ;
+uniform vec2 uCam;
+uniform mat4 uVP;
+out float vDist;
+out float vElev;
+${elevGLSL}
+void main() {
+  vec2 wp = floor(uCam / 4.0) * 4.0 + aXZ;
+  float h = elev(wp.x, wp.y);
+  vDist = length(wp - uCam);
+  vElev = h;
+  gl_Position = uVP * vec4(wp.x, h, wp.y, 1.0);
+}`;
+const tFS = `#version 300 es
+precision highp float;
+in float vDist;
+in float vElev;
+out vec4 o;
+void main() {
+  float k = clamp((vElev + 6.0) / 18.0, 0.0, 1.0);
+  vec3 ground = mix(vec3(0.08, 0.17, 0.09), vec3(0.24, 0.34, 0.17), k);
+  float fog = clamp(vDist / 195.0, 0.0, 1.0);
+  o = vec4(mix(ground, vec3(0.38, 0.54, 0.68), fog * fog), 1.0);
+}`;
 const gVS = `#version 300 es
 precision highp float;
 layout(location=0) in vec2 aCorner;
@@ -38,19 +78,17 @@ uniform float uTime;
 uniform mat4 uVP;
 out float vH;
 out float vFade;
-float elev(float x, float z) {
-  return 9.5 * sin(x * 0.011) * cos(z * 0.011) + 4.2 * sin(x * 0.023 + z * 0.019 + 0.7) + 1.6 * cos(x * 0.053 - z * 0.047);
-}
+${elevGLSL}
 void main() {
-  float halfR = ${RING_M * 0.5};
-  vec2 rel = mod(aSeed.xy - uCam + halfR, ${RING_M.toFixed(1)}) - halfR;
+  float halfR = 55.0;
+  vec2 rel = mod(aSeed.xy - uCam + halfR, 110.0) - halfR;
   vec2 wp = uCam + rel;
   float dist = length(rel);
   vFade = clamp(1.0 - dist / halfR, 0.0, 1.0);
   float h = elev(wp.x, wp.y);
-  float sway = sin(uTime * 2.1 + wp.x * 0.14 + wp.y * 0.11 + aSeed.z * 6.283) * 0.24 * aCorner.y;
-  float bh = (0.75 + aSeed.z * 0.85) * vFade;
-  vec3 pos = vec3(wp.x + aCorner.x * 0.06 + sway, h + aCorner.y * bh, wp.y);
+  float sway = sin(uTime * 2.1 + wp.x * 0.14 + wp.y * 0.11 + aSeed.z * 6.283) * 0.28 * aCorner.y;
+  float bh = (0.85 + aSeed.z * 0.95) * vFade;
+  vec3 pos = vec3(wp.x + aCorner.x * 0.09 + sway, h + aCorner.y * bh, wp.y);
   vH = aCorner.y;
   gl_Position = uVP * vec4(pos, 1.0);
 }`;
@@ -61,16 +99,55 @@ in float vFade;
 out vec4 o;
 void main() {
   if (vFade < 0.03) discard;
-  vec3 col = mix(vec3(0.08, 0.22, 0.09), vec3(0.36, 0.64, 0.24), vH);
-  o = vec4(mix(vec3(0.11, 0.18, 0.24), col, vFade), 1.0);
+  vec3 col = mix(vec3(0.10, 0.28, 0.10), vec3(0.46, 0.78, 0.28), vH);
+  o = vec4(mix(vec3(0.16, 0.28, 0.14), col, vFade), 1.0);
 }`;
-const grassP = prog(gVS, gFS);
+const trVS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aV;
+layout(location=1) in vec3 aC;
+layout(location=2) in vec4 aInst;
+uniform vec2 uCam;
+uniform mat4 uVP;
+out vec3 vC;
+out float vDist;
+void main() {
+  vec3 wp = vec3(aInst.x + aV.x * aInst.w, aInst.y + aV.y * aInst.w, aInst.z + aV.z * aInst.w);
+  vC = aC;
+  vDist = length(wp.xz - uCam);
+  gl_Position = uVP * vec4(wp, 1.0);
+}`;
+const trFS = `#version 300 es
+precision highp float;
+in vec3 vC;
+in float vDist;
+out vec4 o;
+void main() {
+  float fog = clamp(vDist / 195.0, 0.0, 1.0);
+  o = vec4(mix(vC, vec3(0.38, 0.54, 0.68), fog * fog), 1.0);
+}`;
+const terrP = prog(tVS, tFS), grassP = prog(gVS, gFS), treeP = prog(trVS, trFS);
+
+const tVerts = [];
+for (let gz = -48; gz < 48; gz++) {
+  for (let gx = -48; gx < 48; gx++) {
+    const x0 = gx * 4, z0 = gz * 4, x1 = x0 + 4, z1 = z0 + 4;
+    tVerts.push(x0, z0, x1, z0, x1, z1, x0, z0, x1, z1, x0, z1);
+  }
+}
+const tVao = gl.createVertexArray();
+gl.bindVertexArray(tVao);
+const tBuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, tBuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tVerts), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
 const vao = gl.createVertexArray();
 gl.bindVertexArray(vao);
-const tri = new Float32Array([-1, 0, 1, 0, 0, 1]);
 const vb = gl.createBuffer();
 gl.bindBuffer(gl.ARRAY_BUFFER, vb);
-gl.bufferData(gl.ARRAY_BUFFER, tri, gl.STATIC_DRAW);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, 0, 1, 0, 0, 1]), gl.STATIC_DRAW);
 gl.enableVertexAttribArray(0);
 gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 const seeds = new Float32Array(BLADES * 3);
@@ -86,19 +163,74 @@ gl.enableVertexAttribArray(1);
 gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
 gl.vertexAttribDivisor(1, 1);
 
+const treeV = [], treeC = [];
+const pushTri = (a, b, c, col) => { treeV.push(...a, ...b, ...c); treeC.push(...col, ...col, ...col); };
+for (let k = 0; k < 6; k++) {
+  const a0 = k * Math.PI / 3, a1 = (k + 1) * Math.PI / 3;
+  pushTri([Math.cos(a0) * 0.35, 0, Math.sin(a0) * 0.35], [Math.cos(a1) * 0.35, 0, Math.sin(a1) * 0.35], [0, 3.2, 0], [0.29, 0.19, 0.11]);
+  pushTri([Math.cos(a0) * 2.5, 2.2, Math.sin(a0) * 2.5], [Math.cos(a1) * 2.5, 2.2, Math.sin(a1) * 2.5], [0, 6.2, 0], [0.11, 0.33, 0.14]);
+  pushTri([Math.cos(a0) * 1.9, 4.3, Math.sin(a0) * 1.9], [Math.cos(a1) * 1.9, 4.3, Math.sin(a1) * 1.9], [0, 8.2, 0], [0.18, 0.46, 0.19]);
+}
+const trVao = gl.createVertexArray();
+gl.bindVertexArray(trVao);
+const trVB = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, trVB);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(treeV), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+const trCB = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, trCB);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(treeC), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(1);
+gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+const trIB = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, trIB);
+gl.enableVertexAttribArray(2);
+gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
+gl.vertexAttribDivisor(2, 1);
+
+let activeTrees = [];
+const gatherTrees = (cx, cz) => {
+  const csx = Math.floor(cx / SECTOR_M), csz = Math.floor(cz / SECTOR_M);
+  const out = [];
+  activeTrees = [];
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    const sx = csx + dx, sz = csz + dz, key = `${sx},${sz}`;
+    const rem = new Set((deltas[key] && deltas[key].removed) || []);
+    for (let i = 0; i < 36; i++) {
+      if (rem.has(i)) continue;
+      const wx = sx * SECTOR_M + hash2(sx * 97 + i, sz * 53 + 11, 1337) * SECTOR_M;
+      const wz = sz * SECTOR_M + hash2(sx * 41 + 7, sz * 89 + i, 1337) * SECTOR_M;
+      const wy = elev(wx, wz);
+      if (wy < -1.5) continue;
+      const sc = 0.8 + hash2(i, sx + sz, 29) * 0.65;
+      out.push(wx, wy, wz, sc);
+      activeTrees.push({ sx, sz, slot: i, wx, wz });
+    }
+  }
+  return new Float32Array(out);
+};
+
 const keys = new Set();
 addEventListener('keydown', e => keys.add(e.key.toLowerCase()));
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
-let camX = 0, camZ = 0, yaw = 0, drag = false, lx = 0, chopped = 0;
-cv.addEventListener('pointerdown', e => { drag = true; lx = e.clientX; });
+let camX = 0, camZ = 0, yaw = 0, drag = false, moved = false, lx = 0;
+let chopped = Object.values(deltas).reduce((a, b) => a + ((b && b.removed) ? b.removed.length : 0), 0);
+cv.addEventListener('pointerdown', e => { drag = true; moved = false; lx = e.clientX; });
 addEventListener('pointerup', () => { drag = false; });
-addEventListener('pointermove', e => { if (drag) { yaw += (e.clientX - lx) * 0.005; lx = e.clientX; } });
+addEventListener('pointermove', e => { if (drag) { if (Math.abs(e.clientX - lx) > 2) moved = true; yaw += (e.clientX - lx) * 0.005; lx = e.clientX; } });
 cv.addEventListener('click', () => {
-  const sx = Math.floor(camX / SECTOR_M), sz = Math.floor(camZ / SECTOR_M);
-  const k = `${sx},${sz}`;
-  deltas[k] = deltas[k] || { removed: [] };
-  const slot = Math.abs(Math.floor(camX + camZ)) % 36;
-  if (!deltas[k].removed.includes(slot)) { deltas[k].removed.push(slot); chopped++; saveDeltas(); }
+  if (moved || !activeTrees.length) return;
+  let best = null, bd = 1e9;
+  for (const t of activeTrees) {
+    const d = Math.hypot(t.wx - camX, t.wz - camZ);
+    if (d < bd) { bd = d; best = t; }
+  }
+  if (best) {
+    const k = `${best.sx},${best.sz}`;
+    deltas[k] = deltas[k] || { removed: [] };
+    if (!deltas[k].removed.includes(best.slot)) { deltas[k].removed.push(best.slot); chopped++; saveDeltas(); }
+  }
 });
 const persp = (fov, asp, n, f) => {
   const t = 1 / Math.tan(fov / 2);
@@ -114,27 +246,40 @@ const view = (ex, ey, ez, yw) => {
   return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, -(c * ex + s * ez), -ey, -(-s * ex + c * ez), 1]);
 };
 gl.enable(gl.DEPTH_TEST);
-const st = document.getElementById('st');
 let prev = performance.now();
 const frame = now => {
-  const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
-  const fwd = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
-  const str = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
-  camX += (Math.sin(yaw) * fwd + Math.cos(yaw) * str) * 18 * dt;
-  camZ += (-Math.cos(yaw) * fwd + Math.sin(yaw) * str) * 18 * dt;
-  const ey = elev(camX, camZ) + 2.4;
-  gl.clearColor(0.11, 0.18, 0.24, 1);
-  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  gl.useProgram(grassP);
-  gl.uniform2f(gl.getUniformLocation(grassP, 'uCam'), camX, camZ);
-  gl.uniform1f(gl.getUniformLocation(grassP, 'uTime'), now * 0.001);
-  gl.uniformMatrix4fv(gl.getUniformLocation(grassP, 'uVP'), false, mul(persp(1.05, cv.width / cv.height, 0.2, 220), view(camX, ey, camZ, yaw)));
-  gl.bindVertexArray(vao);
-  gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, BLADES);
-  st.textContent = `pos=(${camX.toFixed(1)},${camZ.toFixed(1)}) sector=(${Math.floor(camX / SECTOR_M)},${Math.floor(camZ / SECTOR_M)}) deltas=${chopped}`;
-  requestAnimationFrame(frame);
+const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+const fwd = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
+const str = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+camX += (Math.sin(yaw) * fwd + Math.cos(yaw) * str) * 18 * dt;
+camZ += (-Math.cos(yaw) * fwd + Math.sin(yaw) * str) * 18 * dt;
+const ey = elev(camX, camZ) + 2.8;
+const vp = mul(persp(1.05, cv.width / cv.height, 0.2, 240), view(camX, ey, camZ, yaw));
+gl.clearColor(0.38, 0.54, 0.68, 1);
+gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+gl.useProgram(terrP);
+gl.uniform2f(gl.getUniformLocation(terrP, 'uCam'), camX, camZ);
+gl.uniformMatrix4fv(gl.getUniformLocation(terrP, 'uVP'), false, vp);
+gl.bindVertexArray(tVao);
+gl.drawArrays(gl.TRIANGLES, 0, tVerts.length / 2);
+const inst = gatherTrees(camX, camZ);
+gl.useProgram(treeP);
+gl.uniform2f(gl.getUniformLocation(treeP, 'uCam'), camX, camZ);
+gl.uniformMatrix4fv(gl.getUniformLocation(treeP, 'uVP'), false, vp);
+gl.bindVertexArray(trVao);
+gl.bindBuffer(gl.ARRAY_BUFFER, trIB);
+gl.bufferData(gl.ARRAY_BUFFER, inst, gl.DYNAMIC_DRAW);
+gl.drawArraysInstanced(gl.TRIANGLES, 0, treeV.length / 3, inst.length / 4);
+gl.useProgram(grassP);
+gl.uniform2f(gl.getUniformLocation(grassP, 'uCam'), camX, camZ);
+gl.uniform1f(gl.getUniformLocation(grassP, 'uTime'), now * 0.001);
+gl.uniformMatrix4fv(gl.getUniformLocation(grassP, 'uVP'), false, vp);
+gl.bindVertexArray(vao);
+gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, BLADES);
+st.textContent = pos=(${camX.toFixed(1)},${camZ.toFixed(1)}) trees=${activeTrees.length} deltas=${chopped};
+requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
-</script>
-</body>
-</html>
+
+
+
