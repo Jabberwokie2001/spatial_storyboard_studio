@@ -570,6 +570,40 @@ class StudioInvariantTests(unittest.TestCase):
         self.assertNotIn('out_a', {n['id'] for n in snap['projects']['proj_b']['nodes']})
         qp.unlink(missing_ok=True)
 
+    def test_project_move_containment_and_transfer(self):
+        import json, threading, urllib.error, urllib.request
+        src = ss.OUT / 'pm_probe.txt'
+        src.write_text('ok', encoding='utf-8')
+        httpd = ss.socketserver.TCPServer(('127.0.0.1', 0), ss.StoryboardHandler)
+        port = httpd.server_address[1]
+        th = threading.Thread(target=httpd.serve_forever, daemon=True)
+        th.start()
+        def _post(payload):
+            req = urllib.request.Request(
+                f'http://127.0.0.1:{port}/api/project_move',
+                data=json.dumps(payload).encode('utf-8'),
+                headers={'Content-Type': 'application/json', 'Host': f'127.0.0.1:{port}', 'X-Studio-Token': ss.STUDIO_TOKEN},
+                method='POST',
+            )
+            return urllib.request.urlopen(req, timeout=5)
+        try:
+            with self.assertRaises(urllib.error.HTTPError) as bad_sub:
+                _post({'project': 'sky_mmo', 'subfolder': '../escape', 'asset': 'pm_probe.txt'})
+            self.assertEqual(bad_sub.exception.code, 400)
+            with self.assertRaises(urllib.error.HTTPError) as bad_ast:
+                _post({'project': 'sky_mmo', 'subfolder': 'props', 'asset': '../SECURITY.md'})
+            self.assertEqual(bad_ast.exception.code, 400)
+            with _post({'project': 'alt_proj', 'subfolder': 'props', 'asset': 'pm_probe.txt'}) as resp:
+                data = json.loads(resp.read().decode('utf-8'))
+            self.assertTrue(data['ok'] and data['moved'].endswith('props/pm_probe.txt'))
+            moved_f = ss.OUT / data['moved']
+            self.assertTrue(moved_f.is_file())
+            moved_f.unlink(missing_ok=True)
+        finally:
+            src.unlink(missing_ok=True)
+            httpd.shutdown()
+            httpd.server_close()
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent
