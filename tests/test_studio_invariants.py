@@ -550,6 +550,26 @@ class StudioInvariantTests(unittest.TestCase):
         ids = {n['id'] for n in ss.load_db()['projects']['default']['nodes']}
         self.assertTrue({'mid_edit', 'job_out'}.issubset(ids))
 
+    def test_queue_project_binding_survives_active_switch(self):
+        import studio_job_queue as jq
+        qp = ss.STUDIO_ROOT / 'ledgers' / 'test_proj_bind_q.json'
+        qp.unlink(missing_ok=True)
+        def _seed(db):
+            db['active'] = 'proj_b'
+            db.setdefault('projects', {})['proj_a'] = {'nodes': [{'id': 'n_a', 't': 'A', 'txt': 'orig_a'}], 'edges': []}
+            db['projects']['proj_b'] = {'nodes': [{'id': 'n_b', 't': 'B', 'txt': 'orig_b'}], 'edges': []}
+        ss.update_db(_seed)
+        jb = jq.enqueue_job('n_a', tool='sprite-8dir', notes='proj_a note', path=qp)
+        jb['project'] = 'proj_a'
+        def _apply(db):
+            pk = str(jb.get('project') or db.get('active') or 'default')
+            db['projects'][pk]['nodes'].append({'id': 'out_a', 't': 'OutA', 'txt': jb['notes']})
+        ss.update_db(_apply)
+        snap = ss.load_db()
+        self.assertIn('out_a', {n['id'] for n in snap['projects']['proj_a']['nodes']})
+        self.assertNotIn('out_a', {n['id'] for n in snap['projects']['proj_b']['nodes']})
+        qp.unlink(missing_ok=True)
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent

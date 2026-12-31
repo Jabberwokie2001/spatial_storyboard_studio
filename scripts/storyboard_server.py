@@ -386,6 +386,26 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 return self._json(200, {'ok': True, 'model': _mdl, 'op': {'type': 'set_text', 'node_id': nid, 'txt': _nt}})
             except Exception as _exc:
                 return self._json(200, {'ok': True, 'fallback': str(_exc)[:120], 'op': {'type': 'set_text', 'node_id': nid, 'txt': note}})
+        if self.path == '/api/ops/verdict':
+            _verdict = str(body.get('verdict') or '').strip().lower()
+            if _verdict not in ('approve', 'edit', 'cross_out'):
+                return self._json(400, {'error': 'invalid verdict'})
+            _row = {
+                'ts': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+                'project': str(body.get('project') or ''),
+                'node_id': str(body.get('node_id') or ''),
+                'model': str(body.get('model') or ''),
+                'card_before': str(body.get('card_before') or '')[:600],
+                'instruction': str(body.get('instruction') or '')[:600],
+                'proposal': body.get('proposal') if isinstance(body.get('proposal'), dict) else {},
+                'verdict': _verdict,
+                'final_text': str(body.get('final_text') or '')[:600],
+            }
+            _lf = STUDIO_ROOT / 'ledgers' / 'hitl_ops.jsonl'
+            _lf.parent.mkdir(parents=True, exist_ok=True)
+            with _lf.open('a', encoding='utf-8') as _fh:
+                _fh.write(json.dumps(_row) + '\n')
+            return self._json(200, {'ok': True, 'verdict': _verdict})
         if self.path == '/api/assets/open_blender':
             aroot = (OUT / 'assets').resolve()
             rel = str(body.get('glb') or '').lstrip('/\\')
