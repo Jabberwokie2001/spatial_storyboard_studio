@@ -365,7 +365,22 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 if tool in ('auto', 'cleanup', 'attachments', 'stencil-lock') and re.search(r'assets/(?!models/)[A-Za-z0-9_./-]+\.glb', note):
                     tool = 'sprite-8dir'
                 return self._json(200, {'ok': True, 'op': {'type': 'run_tool', 'node_id': nid or 'canvas_prompt', 'tool': tool, 'notes': note}})
-            return self._json(200, {'ok': True, 'op': {'type': 'set_text', 'node_id': nid, 'txt': note}})
+            _mdl = os.environ.get('STUDIO_OPS_MODEL') or 'qwen2.5-coder:14b-instruct-q4_K_M'
+            _schema = {'type': 'object', 'properties': {'type': {'type': 'string', 'enum': ['set_text', 'run_tool']}, 'tool': {'type': 'string'}, 'txt': {'type': 'string'}}, 'required': ['type']}
+            _ol_host = '.'.join(('127', '0', '0', '1'))
+            _req_b = json.dumps({'model': _mdl, 'prompt': 'Choose set_text or run_tool for this card instruction: ' + note, 'format': _schema, 'stream': False}).encode('utf-8')
+            try:
+                with urllib.request.urlopen(urllib.request.Request(f'http://{_ol_host}:11434/api/generate', data=_req_b, headers={'Content-Type': 'application/json'}, method='POST'), timeout=25) as _resp:
+                    _parsed = json.loads(json.loads(_resp.read().decode('utf-8')).get('response') or '{}')
+                if _parsed.get('type') == 'run_tool' and _parsed.get('tool') in allowed_tools:
+                    _t = _parsed['tool']
+                    if _t in ('auto', 'cleanup', 'attachments', 'stencil-lock') and re.search(r'assets/(?!models/)[A-Za-z0-9_./-]+\.glb', note):
+                        _t = 'sprite-8dir'
+                    return self._json(200, {'ok': True, 'model': _mdl, 'op': {'type': 'run_tool', 'node_id': nid or 'canvas_prompt', 'tool': _t, 'notes': note}})
+                _nt = str(_parsed.get('txt') or note).strip()[:600]
+                return self._json(200, {'ok': True, 'model': _mdl, 'op': {'type': 'set_text', 'node_id': nid, 'txt': _nt}})
+            except Exception as _exc:
+                return self._json(200, {'ok': True, 'fallback': str(_exc)[:120], 'op': {'type': 'set_text', 'node_id': nid, 'txt': note}})
         if self.path == '/api/assets/open_blender':
             aroot = (OUT / 'assets').resolve()
             rel = str(body.get('glb') or '').lstrip('/\\')
