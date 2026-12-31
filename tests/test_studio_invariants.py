@@ -629,6 +629,17 @@ class StudioInvariantTests(unittest.TestCase):
                     finally:
                         pathlib.Path(tmp).unlink(missing_ok=True)
 
+    def test_glb_printability_check_and_stl_export(self):
+        import pathlib, tempfile, trimesh, check_glb_printable as cgp
+        with tempfile.TemporaryDirectory() as td:
+            glb = pathlib.Path(td) / 'cube.glb'
+            stl = pathlib.Path(td) / 'cube.stl'
+            trimesh.creation.box(extents=(0.04, 0.04, 0.04)).export(str(glb), file_type='glb')
+            rep = cgp.inspect_glb(glb, stl)
+            self.assertTrue(rep['watertight'] and rep['positive_volume'] and rep['printable'])
+            self.assertEqual(rep['bbox_mm'], [40.0, 40.0, 40.0])
+            self.assertTrue(stl.is_file() and stl.stat().st_size > 84)
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent
