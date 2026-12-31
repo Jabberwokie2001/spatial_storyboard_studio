@@ -333,7 +333,12 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             _sys_q.path.insert(0, str(APP_ROOT / 'scripts'))
             import studio_job_queue as _jq
             _qp = STUDIO_ROOT / 'ledgers' / 'studio_job_queue.json'
+            _proj_q = str(body.get('project') or '').strip()
+            if not _proj_q:
+                _proj_q = str((json.loads(LEDGER.read_text(encoding='utf-8')) if LEDGER.exists() else {}).get('active') or 'default')
             _jb = _jq.enqueue_job(body.get('node_id', ''), tool=body.get('tool', 'auto'), notes=body.get('notes', ''), path=_qp)
+            if isinstance(_jb, dict):
+                _jb['project'] = _proj_q
             if isinstance(body.get('node'), dict) or body.get('linked'):
                 _qall = _jq.load_queue(_qp)
                 for _row in _qall:
@@ -408,7 +413,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 import urllib.request as _urq
                 _sf_q = STUDIO_ROOT / 'ledgers' / 'storyboard_state.json'
                 _db_q = json.loads(_sf_q.read_text(encoding='utf-8')) if _sf_q.exists() else {'active': 'default', 'projects': {'default': {'nodes': [], 'edges': []}}}
-                _pk_q = str(_db_q.get('active') or 'default')
+                _pk_q = str(jb.get('project') or _db_q.get('active') or 'default')
                 _nds_q = _db_q.setdefault('projects', {}).setdefault(_pk_q, {'nodes': [], 'edges': []}).setdefault('nodes', [])
                 _nid_q = str(jb.get('node_id') or '')
                 _nd_q = next((x for x in _nds_q if str(x.get('id')) == _nid_q), jb.get('node') if isinstance(jb.get('node'), dict) else {'id': _nid_q, 't': str(jb.get('title') or _nid_q), 'txt': str(jb.get('txt') or ''), 'img': str(jb.get('img') or '')})
@@ -423,7 +428,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 if isinstance(_res_q.get('next_node'), dict):
                     _nn_q = _res_q['next_node']
                     def _append_q(_db_cur):
-                        _p_cur = str(_db_cur.get('active') or _pk_q)
+                        _p_cur = str(jb.get('project') or _db_cur.get('active') or _pk_q)
                         _db_cur.setdefault('projects', {}).setdefault(_p_cur, {'nodes': [], 'edges': []}).setdefault('nodes', []).append(_nn_q)
                     update_db(_append_q)
                 return {'dispatched': True, 'ok': bool(_res_q.get('ok')), 'tool': str(jb.get('tool') or 'auto'), 'node_id': _nid_q}

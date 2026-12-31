@@ -4,7 +4,7 @@ from PIL import Image
 
 def convert_png(png_path, out_json, size=128, min_y=-4.0, max_y=26.0, span=960.0):
     im = Image.open(png_path).convert("L").resize((size, size), Image.Resampling.BILINEAR)
-    px = list(im.getdata())
+    px = list(im.get_flattened_data())
     heights = [round(min_y + (v / 255.0) * (max_y - min_y), 3) for v in px]
     out = pathlib.Path(out_json)
     out.parent.mkdir(parents=True, exist_ok=True)
