@@ -527,7 +527,7 @@ class StudioInvariantTests(unittest.TestCase):
         doc = sc.from_placements([{'id': 'u1', 'x': 1.0, 'y': 2.0, 'z': 3.0, 'rules': [{'when': 'near', 'do': 'greet', 'args': {'r': 4}}]}], sector='s0')
         assert isinstance(doc['entities'][0]['rules'][0], dict) and doc['entities'][0]['rules'][0]['do'] == 'greet'
         assert len(sc.to_placements(doc)) == 1
-        httpd = srv.socketserver.TCPServer(('127.0.0.1', 0), srv.H)
+        httpd = srv.socketserver.TCPServer(('127.0.0.1', 0), srv.StoryboardHandler)
         port = httpd.server_address[1]
         th = threading.Thread(target=httpd.serve_forever, daemon=True)
         th.start()

@@ -24,6 +24,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt playwright && python -m playwright install chromium
-      - run: python scripts/storyboard_server.py &
+      - run: |
+          python scripts/storyboard_server.py &
           sleep 2
-          python scripts/cockpit_playwright_smoke.py http://127.0.0
+          python scripts/cockpit_playwright_smoke.py http://127.0.0.1:8091
