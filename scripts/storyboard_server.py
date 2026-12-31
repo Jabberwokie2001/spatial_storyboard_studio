@@ -878,7 +878,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                         from PIL import Image as _ImA
                         _im_a = _ImA.open(OUT / _strip_rel).convert('L').resize((32, 8))
                         _ramp = ' .:-=+*#%@'
-                        _px = list(_im_a.getdata())
+                        _px = list(_im_a.get_flattened_data())
                         _ascii = '\n'.join(''.join(_ramp[min(9, v * 10 // 256)] for v in _px[r*32:(r+1)*32]) for r in range(8))
                     except (OSError, ValueError):
                         _ascii = '(ascii preview unavailable)'
