@@ -515,6 +515,31 @@ class StudioInvariantTests(unittest.TestCase):
         for fn in ('generate_terrain_sectors.py', 'generate_flight_infra.py'):
             assert 'STUDIO_ROOT' in (rt / 'scripts' / fn).read_text(encoding='utf-8-sig')
 
+    def test_schema_bounds_and_live_routes(self):
+        import json, math, pathlib, sys, threading, urllib.error, urllib.request
+        rt = pathlib.Path(__file__).resolve().parent.parent
+        sys.path.insert(0, str(rt / 'scripts'))
+        import scene_schema as sc, storyboard_server as srv
+        assert sc.resolve_model_path('FLY_../../etc/passwd', '', '') == ''
+        assert sc.resolve_model_path('x', '../secret.glb', '') == ''
+        ent = sc.normalize_entity({'id': 'u1', 'pos': [float('nan'), float('inf'), -3.0], 'scale': -2.0, 'rules': [{'when': 'near', 'do': 'greet', 'args': {'r': 4}}]})
+        assert all(math.isfinite(v) for v in ent['pos']) and ent['scale'] == 1.0
+        doc = sc.from_placements([{'id': 'u1', 'x': 1.0, 'y': 2.0, 'z': 3.0, 'rules': [{'when': 'near', 'do': 'greet', 'args': {'r': 4}}]}], sector='s0')
+        assert isinstance(doc['entities'][0]['rules'][0], dict) and doc['entities'][0]['rules'][0]['do'] == 'greet'
+        assert len(sc.to_placements(doc)) == 1
+        httpd = srv.socketserver.TCPServer(('127.0.0.1', 0), srv.H)
+        port = httpd.server_address[1]
+        th = threading.Thread(target=httpd.serve_forever, daemon=True)
+        th.start()
+        try:
+            req = urllib.request.Request(f'http://127.0.0.1:{port}/api/assets/open_blender', data=json.dumps({'glb': '../SECURITY.md'}).encode('utf-8'), headers={'Content-Type': 'application/json', 'Host': f'127.0.0.1:{port}', 'X-Studio-Token': srv.STUDIO_TOKEN}, method='POST')
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(req, timeout=5)
+            assert ctx.exception.code == 400
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent

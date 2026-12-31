@@ -1,4 +1,4 @@
-﻿name: Studio Invariants
+name: Studio Invariants
 on:
   push:
     branches: [main]
@@ -16,3 +16,14 @@ jobs:
       - run: python -m py_compile scripts/storyboard_server.py scripts/best_ball_drafts.py scripts/iterative_mesh_step.py scripts/visual_hull_carver.py
       - run: pip install ruff && ruff check --select F821 scripts tests
       - run: python tests/test_studio_invariants.py -v
+  browser-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt playwright && python -m playwright install chromium
+      - run: python scripts/storyboard_server.py &
+          sleep 2
+          python scripts/cockpit_playwright_smoke.py http://127.0.0
