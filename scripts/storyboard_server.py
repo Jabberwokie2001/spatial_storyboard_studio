@@ -612,9 +612,13 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             if not src_f.is_relative_to(OUT.resolve()) or not src_f.is_file():
                 return self._json(400, {'ok': False, 'error': 'invalid_asset'})
             dst_f = dst_dir / src_f.name
-            _sh_pm.move(str(src_f), str(dst_f))
+            _do_copy = bool(body.get('copy', False))
+            if _do_copy:
+                _sh_pm.copy2(str(src_f), str(dst_f))
+            else:
+                _sh_pm.move(str(src_f), str(dst_f))
             new_rel = dst_f.relative_to(OUT.resolve()).as_posix()
-            return self._json(200, {'ok': True, 'subfolder': sub, 'moved': new_rel})
+            return self._json(200, {'ok': True, 'subfolder': sub, 'moved': new_rel, 'copied': _do_copy})
         if self.path == '/api/state':
             def _mut(db):
                 pk = body.get('project', 'sky_mmo')

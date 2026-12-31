@@ -593,6 +593,10 @@ class StudioInvariantTests(unittest.TestCase):
             with self.assertRaises(urllib.error.HTTPError) as bad_ast:
                 _post({'project': 'sky_mmo', 'subfolder': 'props', 'asset': '../SECURITY.md'})
             self.assertEqual(bad_ast.exception.code, 400)
+            with _post({'project': 'alt_proj', 'subfolder': 'props', 'asset': 'pm_probe.txt', 'copy': True}) as cresp:
+                cdata = json.loads(cresp.read().decode('utf-8'))
+            self.assertTrue(cdata['ok'] and cdata['copied'] and src.is_file())
+            (ss.OUT / cdata['moved']).unlink(missing_ok=True)
             with _post({'project': 'alt_proj', 'subfolder': 'props', 'asset': 'pm_probe.txt'}) as resp:
                 data = json.loads(resp.read().decode('utf-8'))
             self.assertTrue(data['ok'] and data['moved'].endswith('props/pm_probe.txt'))
