@@ -353,6 +353,19 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             _kept = [x for x in _jqr.load_queue(_qp) if str(x.get('id')) != _jid]
             _jqr.save_queue(_kept, _qp)
             return self._json(200, {'ok': True, 'remaining': len(_kept)})
+        if self.path == '/api/ops/propose':
+            note = str(body.get('notes') or '').strip()[:600]
+            nid = str(body.get('node_id') or '').strip()[:120]
+            if not note:
+                return self._json(400, {'error': 'notes required'})
+            allowed_tools = ('sprite-8dir', 'bake-8dir', 'trellis', 'blender-freeform', 'auto', 'cleanup', 'attachments', 'stencil-lock')
+            m_tool = re.search(r'\b(' + '|'.join(re.escape(t) for t in allowed_tools) + r')\b', note.lower())
+            if m_tool:
+                tool = m_tool.group(1)
+                if tool in ('auto', 'cleanup', 'attachments', 'stencil-lock') and re.search(r'assets/(?!models/)[A-Za-z0-9_./-]+\.glb', note):
+                    tool = 'sprite-8dir'
+                return self._json(200, {'ok': True, 'op': {'type': 'run_tool', 'node_id': nid or 'canvas_prompt', 'tool': tool, 'notes': note}})
+            return self._json(200, {'ok': True, 'op': {'type': 'set_text', 'node_id': nid, 'txt': note}})
         if self.path == '/api/assets/open_blender':
             aroot = (OUT / 'assets').resolve()
             rel = str(body.get('glb') or '').lstrip('/\\')
