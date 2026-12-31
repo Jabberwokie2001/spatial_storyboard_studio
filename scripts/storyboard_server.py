@@ -658,6 +658,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     _rip_tr(_tmesh, OUT / _iso_rel, amber=('amber' in blob))
                     _nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': (title_s or 'Trellis') + ' [trellis]', 'img': _iso_rel, 'txt': f'[GLB {len(_tmesh.faces)} tris trellis=True -> {_glb_rel}]', 'st': ''}
                     return self._json(200, {'ok': True, 'next_node': _nxt})
+                if _req_tool in ('', 'auto', 'cleanup', 'attachments', 'stencil-lock') and re.search(r'assets/(?!models/)[A-Za-z0-9_./-]+\.glb', str(body.get('notes') or '')):
+                    return self._json(400, {'error': 'Scenery GLB outside assets/models/ refuses vehicle-shaped Agent Step; use sprite-8dir.'})
                 if _req_tool in ('blender-freeform', 'stencil-lock'):
                     import re as _re_ff, subprocess as _sp, tempfile as _tf
                     from iterative_mesh_step import _find_blender, _render_iso_preview
@@ -923,7 +925,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             nt = str(parsed.get('title', 'Build Step')).strip()
             nx = str(parsed.get('text', '')).strip()
             if not nx or nx.lower() == notes_s.lower():
-                nx = 'Compiled high-poly Variant B mesh preview; inspect silhouette and UV seams next.'
+                nx = 'No model reply received; inspect card notes or run sprite-8dir explicitly.'
             nxt = {'id': sid, 'x': int(nd.get('x', 100)) + 310, 'y': int(nd.get('y', 100)), 't': nt, 'img': img_rel, 'txt': (nx + extra)[:260], 'st': ''}
             return self._json(200, {'ok': True, 'next_node': nxt})
         if self.path == '/api/best_ball':
