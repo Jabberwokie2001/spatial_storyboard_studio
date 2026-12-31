@@ -608,6 +608,27 @@ class StudioInvariantTests(unittest.TestCase):
             httpd.shutdown()
             httpd.server_close()
 
+    def test_repo_js_syntax_and_no_clipped_urls(self):
+        import pathlib, re, shutil, subprocess, tempfile
+        rt = pathlib.Path(__file__).resolve().parent.parent
+        clipped = re.compile(r'http://' + '127' + r'\.0\.0(?![0-9.])')
+        targets = list((rt / 'scripts').glob('*.py')) + list((rt / 'out').glob('*.html')) + list((rt / '.github' / 'workflows').glob('*.yml'))
+        for fp in targets:
+            self.assertIsNone(clipped.search(fp.read_text(encoding='utf-8-sig', errors='replace')), f'clipped loopback URL in {fp.name}')
+        node = shutil.which('node')
+        if node:
+            for hf in sorted((rt / 'out').glob('*.html')):
+                htxt = hf.read_text(encoding='utf-8', errors='replace')
+                for sm in re.finditer(r'<script(?![^>]*src=)[^>]*>(.*?)</script>', htxt, flags=re.S | re.I):
+                    with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as tf:
+                        tf.write(sm.group(1))
+                        tmp = tf.name
+                    try:
+                        res = subprocess.run([node, '--check', tmp], capture_output=True, text=True)
+                        self.assertEqual(res.returncode, 0, f'JS syntax error in {hf.name}: {res.stderr[:240]}')
+                    finally:
+                        pathlib.Path(tmp).unlink(missing_ok=True)
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent

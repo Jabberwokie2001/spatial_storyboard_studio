@@ -276,7 +276,7 @@ gl.uniform1f(gl.getUniformLocation(grassP, 'uTime'), now * 0.001);
 gl.uniformMatrix4fv(gl.getUniformLocation(grassP, 'uVP'), false, vp);
 gl.bindVertexArray(vao);
 gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, BLADES);
-st.textContent = pos=(${camX.toFixed(1)},${camZ.toFixed(1)}) trees=${activeTrees.length} deltas=${chopped};
+st.textContent = 'pos=(' + camX.toFixed(1) + ',' + camZ.toFixed(1) + ') trees=' + activeTrees.length + ' deltas=' + chopped;
 requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
