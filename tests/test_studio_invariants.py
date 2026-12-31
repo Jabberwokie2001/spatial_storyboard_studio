@@ -540,6 +540,16 @@ class StudioInvariantTests(unittest.TestCase):
             httpd.shutdown()
             httpd.server_close()
 
+    def test_queue_run_preserves_mid_run_card_edit(self):
+        def _edit(db):
+            db.setdefault('projects', {}).setdefault('default', {'nodes': [], 'edges': []}).setdefault('nodes', []).append({'id': 'mid_edit', 't': 'Mid', 'txt': 'kept'})
+        ss.update_db(_edit)
+        def _append(db):
+            db.setdefault('projects', {}).setdefault('default', {'nodes': [], 'edges': []}).setdefault('nodes', []).append({'id': 'job_out', 't': 'Job', 'txt': 'done'})
+        ss.update_db(_append)
+        ids = {n['id'] for n in ss.load_db()['projects']['default']['nodes']}
+        self.assertTrue({'mid_edit', 'job_out'}.issubset(ids))
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent

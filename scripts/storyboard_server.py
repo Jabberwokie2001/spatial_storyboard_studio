@@ -358,7 +358,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             nid = str(body.get('node_id') or '').strip()[:120]
             if not note:
                 return self._json(400, {'error': 'notes required'})
-            allowed_tools = ('sprite-8dir', 'bake-8dir', 'trellis', 'blender-freeform', 'auto', 'cleanup', 'attachments', 'stencil-lock')
+            allowed_tools = ('sprite-8dir', 'bake-8dir', 'trellis', 'auto', 'cleanup', 'attachments', 'stencil-lock')
             m_tool = re.search(r'\b(' + '|'.join(re.escape(t) for t in allowed_tools) + r')\b', note.lower())
             if m_tool:
                 tool = m_tool.group(1)
@@ -412,14 +412,20 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 _nds_q = _db_q.setdefault('projects', {}).setdefault(_pk_q, {'nodes': [], 'edges': []}).setdefault('nodes', [])
                 _nid_q = str(jb.get('node_id') or '')
                 _nd_q = next((x for x in _nds_q if str(x.get('id')) == _nid_q), jb.get('node') if isinstance(jb.get('node'), dict) else {'id': _nid_q, 't': str(jb.get('title') or _nid_q), 'txt': str(jb.get('txt') or ''), 'img': str(jb.get('img') or '')})
+                _n_note = str(jb.get('notes') or '').strip()
+                if _n_note and isinstance(_nd_q, dict):
+                    _nd_q = dict(_nd_q, txt=_n_note)
                 _pl_q = json.dumps({'node': _nd_q, 'tool': str(jb.get('tool') or 'auto'), 'linked': str(jb.get('linked') or '')}).encode('utf-8')
                 _port_q = self.server.server_address[1]
                 _rq_q = _urq.Request(f'http://127.0.0.1:{_port_q}/api/agent_step', data=_pl_q, headers={'Content-Type': 'application/json', 'Host': f'127.0.0.1:{_port_q}', 'X-Studio-Token': self.headers.get('X-Studio-Token', '')}, method='POST')
                 with _urq.urlopen(_rq_q, timeout=180) as _resp_q:
                     _res_q = json.loads(_resp_q.read().decode('utf-8'))
                 if isinstance(_res_q.get('next_node'), dict):
-                    _nds_q.append(_res_q['next_node'])
-                    _sf_q.write_text(json.dumps(_db_q, indent=2), encoding='utf-8')
+                    _nn_q = _res_q['next_node']
+                    def _append_q(_db_cur):
+                        _p_cur = str(_db_cur.get('active') or _pk_q)
+                        _db_cur.setdefault('projects', {}).setdefault(_p_cur, {'nodes': [], 'edges': []}).setdefault('nodes', []).append(_nn_q)
+                    update_db(_append_q)
                 return {'dispatched': True, 'ok': bool(_res_q.get('ok')), 'tool': str(jb.get('tool') or 'auto'), 'node_id': _nid_q}
             _done = _jq.drain_queue(_exec_job, path=_qp, max_jobs=_lim)
             return self._json(200, {'ok': True, 'ran': len(_done), 'items': _done})
