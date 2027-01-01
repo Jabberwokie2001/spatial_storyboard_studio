@@ -20,9 +20,6 @@ def _find_blender() -> str | None:
     b = shutil.which("blender")
     if b:
         return b
-    mac_b = pathlib.Path("/Applications/Blender.app/Contents/MacOS/Blender")
-    if mac_b.is_file():
-        return str(mac_b)
     pf = pathlib.Path(r"C:\Program Files\Blender Foundation")
     hits = sorted(pf.glob('*/blender.exe')) if pf.exists() else []
     return str(hits[-1]) if hits else None
@@ -211,7 +208,7 @@ def _safe_out_path(rel: str):
         raise ValueError(f'input_path_outside_out:{raw[:40]}')
     return cand
 
-def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', smooth_iters: int = 3, grid: int = 48, amber: bool = False, notes: str = '', max_tris: int = 12000, passes: int = 3, voxel_size: float = 0.024, remesh: bool = True, stage: str = 'auto', allow_primitive: bool = False) -> dict:
+def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', smooth_iters: int = 3, grid: int = 48, amber: bool = False, notes: str = '', max_tris: int = 12000, passes: int = 3, voxel_size: float = 0.024, remesh: bool = True, stage: str = 'auto', allow_primitive: bool = False, mirror: bool = False) -> dict:
     if not prev_glb_rel and img_rel:
         _stem = pathlib.Path(img_rel.split('?')[0]).stem
         for _pref in ('turntable8_', 'card_'):
@@ -227,7 +224,7 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
     if prev_p and prev_p.is_file():
         loaded = trimesh.load(prev_p, force='mesh')
         mesh = loaded if isinstance(loaded, trimesh.Trimesh) else trimesh.util.concatenate(loaded.dump())
-        trimesh.smoothing.filter_laplacian(mesh, iterations=max(1, smooth_iters))
+        trimesh.smoothing.filter_laplacian(mesh, iterations=max(1, smooth_iters), volume_constraint=False)
     elif src_p and src_p.is_file():
         im = Image.open(src_p).convert('RGBA').resize((grid, grid))
         arr = np.asarray(im, dtype=np.float32) / 255.0
@@ -238,8 +235,8 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
         bg = np.median(corners, axis=0)
         dist = np.linalg.norm(rgb - bg, axis=2) / 1.732
         fg = np.clip((dist - 0.09) / 0.45, 0.0, 1.0) * (0.45 + 0.55 * lum)
-        mask = np.where(alpha < 0.98, alpha, fg)
-        mask = 0.65 * mask + 0.35 * mask[:, ::-1]
+        mask = alpha if float(alpha.min()) < 0.98 else fg
+        mask = 0.65 * mask + 0.35 * mask[:, ::-1] if mirror else mask
         from scipy.ndimage import distance_transform_edt
         edt = distance_transform_edt(mask >= 0.08).astype(np.float32)
         edt = edt / max(float(edt.max()), 1.0)
@@ -255,13 +252,13 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
                 b.apply_translation(((gx - grid * 0.5) * step, (grid * 0.5 - gy) * step, 0.0))
                 boxes.append(b)
         mesh = trimesh.util.concatenate(boxes) if boxes else trimesh.creation.icosphere(subdivisions=2)
+        trimesh.smoothing.filter_laplacian(mesh, iterations=max(1, smooth_iters))
     else:
         mesh = trimesh.creation.icosphere(subdivisions=3)
     _is_param = pathlib.Path(prev_glb_rel).stem.startswith(('FLY_', 'NPC_')) if prev_glb_rel else False
-    _from_image = bool(src_p and src_p.is_file() and not (prev_p and prev_p.is_file()))
-    if not _is_param and not _from_image:
+    if not _is_param:
         mesh = _lint_weld_islands(mesh)
-    if stage in ('auto', 'attachments'):
+    if stage == 'attachments':
         mesh = _apply_secondary_attachments(mesh)
         mesh = _apply_surface_markers(mesh)
     if stage in ('auto', 'zones'):
@@ -294,15 +291,16 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
         '                _m = o.modifiers.new("Bevel", "BEVEL")\n'
         '                _m.width = 0.01; _m.segments = 2\n'
         '            bpy.ops.object.modifier_apply(modifier=_m.name)\n'
-        f'        if len(o.data.polygons) > {max(1500, min(40000, int(max_tris)))}:\n'
+        '        _tris = sum(len(p.vertices) - 2 for p in o.data.polygons)\n'
+        f'        if _tris > {max(1500, min(40000, int(max_tris)))}:\n'
         '            tri = o.modifiers.new("Triangulate", "TRIANGULATE")\n'
         '            bpy.ops.object.modifier_apply(modifier=tri.name)\n'
         '            dec = o.modifiers.new("Decimate", "DECIMATE")\n'
-        f'            dec.ratio = max(0.05, min(1.0, {max(1500, min(40000, int(max_tris)))} / max(1, len(o.data.polygons))))\n'
+        f'            dec.ratio = max(0.05, min(1.0, {max(1500, min(40000, int(max_tris)))} / max(1, _tris)))\n'
         '            bpy.ops.object.modifier_apply(modifier=dec.name)\n'
             f'bpy.ops.export_scene.gltf(filepath={repr(str(glb_p))}, export_format="GLB")\n'
         )
-        rc = subprocess.run([blender, '--background', '--python-exit-code', '1', '--python-expr', b_py], capture_output=True, timeout=45).returncode
+        rc = subprocess.run([blender, '--background', '--python-expr', b_py], capture_output=True, timeout=45).returncode
         if rc == 0 and glb_p.is_file():
             used_blender = True
             reloaded = trimesh.load(glb_p, force='mesh')
@@ -349,13 +347,11 @@ def bake_8dir_strip(glb_rel: str, out_name: str = '', amber: bool = False) -> st
         nz2 = fn0[:, 1] * sx + nz1 * cx
         px = slot * cw + cw * 0.5 + x1 * 56.0
         py = ch * 0.52 - y2 * 56.0
-        cols = mesh.visual.face_colors if getattr(mesh.visual, 'kind', None) == 'face' and len(mesh.visual.face_colors) == len(faces) else None
         order = np.argsort(z2[faces].mean(axis=1))
-        for fi in order[nz2[order] > 0]:
+        for fi in order[-1600:]:
             f = faces[fi]
             nd = float(np.clip((nx1[fi] * light[0] + ny2[fi] * light[1] + nz2[fi] * light[2]) * 0.5 + 0.5, 0.16, 1.0))
-            base = cols[fi][:3] if cols is not None else ((245, 175, 65) if amber else (110, 185, 235))
-            col = (int(base[0] * nd), int(base[1] * nd), int(base[2] * nd), 255)
+            col = (int(245 * nd), int(175 * nd), int(65 * nd), 255) if amber else (int(110 * nd), int(185 * nd), int(235 * nd), 255)
             dr.polygon([(px[f[0]], py[f[0]]), (px[f[1]], py[f[1]]), (px[f[2]], py[f[2]])], fill=col)
     stem = out_name or f'turntable8_{glb_p.stem}.png'
     dst = EXPORTS / stem
