@@ -156,7 +156,7 @@ const _hdr=document.createElement('div');_hdr.className='nhdr';const _hb=documen
 
 if(_safeImg){if(_safeImg.includes('turntable8_')){const _tt=document.createElement('div');_tt.className='tt8';_tt.dataset.f='0';_tt.style.cssText='width:160px;height:140px;margin:4px;background-repeat:no-repeat';_tt.style.backgroundImage='url("'+_safeImg+'")';const _rb=document.createElement('button');_rb.type='button';_rb.textContent='Rot 45';_rb.onclick=()=>rotTT(_rb);d.append(_tt,_rb);}else{const _im=document.createElement('img');_im.src=_safeImg;d.appendChild(_im);}}
 
-const ta=document.createElement('textarea');ta.rows=3;ta.value=String(n.txt||'');ta.onmousedown=e=>e.stopPropagation();ta.onclick=e=>e.stopPropagation();ta.oninput=()=>{n.txt=ta.value;save();};d.appendChild(ta);
+const ta=document.createElement('textarea');ta.rows=3;ta.value=String(n.txt||'');ta.onmousedown=e=>e.stopPropagation();ta.onclick=e=>e.stopPropagation();ta.oninput=()=>{n.txt=ta.value;try{localStorage.setItem('aether_proj_'+curProj,JSON.stringify(state));}catch(e){}};ta.onblur=()=>{if(window._applyNodeOp&&n&&n.id){window._applyNodeOp({type:'set_text',node_id:n.id,txt:n.txt});}else{save();}};d.appendChild(ta);
 
 const nb=document.createElement('div');nb.className='nbtns';nb.onmousedown=e=>e.stopPropagation();nb.onclick=e=>e.stopPropagation();
 
