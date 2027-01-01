@@ -733,16 +733,21 @@ class StudioInvariantTests(unittest.TestCase):
                 return e.code, json.loads(e.read().decode('utf-8'))
         try:
             pk = '_t_ops_e2e'
-            c0, _ = _post('/api/state', {'project': pk, 'state': {'nodes': [{'id': 'n1', 'x': 1, 'y': 2, 'txt': 'a'}, {'id': 'n2', 'x': 5, 'y': 6, 'txt': 'b'}], 'edges': [{'from': 'n1', 'to': 'n2'}]}})
+            c0, _ = _post('/api/state', {'project': pk, 'state': {'nodes': [{'id': 'n1', 'x': 1, 'y': 2, 'txt': 'a'}, {'id': 'n2', 'x': 5, 'y': 6, 'txt': 'b'}], 'edges': [['n1', 'n2']]}})
             self.assertEqual(c0, 200)
-            c1, d1 = _post('/api/ops/apply', {'project': pk, 'expected_rev': 0, 'op': {'type': 'set_text', 'node_id': 'n1', 'txt': 'updated'}})
-            self.assertEqual((c1, d1.get('rev')), (200, 1))
-            c_cf, d_cf = _post('/api/ops/apply', {'project': pk, 'expected_rev': 0, 'op': {'type': 'move_node', 'node_id': 'n1', 'x': 9, 'y': 9}})
+            with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/state?project={pk}', timeout=5) as rg:
+                r0 = int(json.loads(rg.read().decode('utf-8'))['state']['rev'])
+            self.assertGreaterEqual(r0, 1)
+            c1, d1 = _post('/api/ops/apply', {'project': pk, 'expected_rev': r0, 'op': {'type': 'set_text', 'node_id': 'n1', 'txt': 'updated'}})
+            self.assertEqual((c1, d1.get('rev')), (200, r0 + 1))
+            c_cf, d_cf = _post('/api/ops/apply', {'project': pk, 'expected_rev': r0, 'op': {'type': 'move_node', 'node_id': 'n1', 'x': 9, 'y': 9}})
             self.assertEqual((c_cf, d_cf.get('error')), (409, 'rev_conflict'))
-            c2, d2 = _post('/api/ops/apply', {'project': pk, 'expected_rev': 1, 'op': {'type': 'move_node', 'node_id': 'n1', 'x': 10.5, 'y': 20.25}})
-            self.assertEqual((c2, d2.get('rev')), (200, 2))
-            c3, d3 = _post('/api/ops/apply', {'project': pk, 'expected_rev': 2, 'op': {'type': 'delete_node', 'node_id': 'n1'}})
-            self.assertEqual((c3, d3.get('deleted'), d3.get('rev')), (200, True, 3))
+            c2, d2 = _post('/api/ops/apply', {'project': pk, 'expected_rev': r0 + 1, 'op': {'type': 'move_node', 'node_id': 'n1', 'x': 10.5, 'y': 20.25}})
+            self.assertEqual((c2, d2.get('rev')), (200, r0 + 2))
+            c3, d3 = _post('/api/ops/apply', {'project': pk, 'expected_rev': r0 + 2, 'op': {'type': 'delete_node', 'node_id': 'n1'}})
+            self.assertEqual((c3, d3.get('deleted'), d3.get('rev')), (200, True, r0 + 3))
+            with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/state?project={pk}', timeout=5) as rg2:
+                self.assertEqual(json.loads(rg2.read().decode('utf-8'))['state'].get('edges'), [])
         finally:
             srv.shutdown()
             srv.server_close()

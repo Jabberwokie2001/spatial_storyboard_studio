@@ -340,7 +340,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     if len(_kept_a) == len(_nodes_a):
                         return (404, {'ok': False, 'error': 'node_not_found'})
                     _pr_a['nodes'] = _kept_a
-                    _pr_a['edges'] = [e for e in (_pr_a.get('edges') or []) if not (isinstance(e, dict) and _nid_a in (str(e.get('from') or ''), str(e.get('to') or '')))]
+                    _pr_a['edges'] = [e for e in (_pr_a.get('edges') or []) if not ((isinstance(e, (list, tuple)) and len(e) >= 2 and _nid_a in (str(e[0] or ''), str(e[1] or ''))) or (isinstance(e, dict) and _nid_a in (str(e.get('from') or ''), str(e.get('to') or ''))))]
                     _pr_a['rev'] = _cur_r + 1
                     return (200, {'ok': True, 'rev': _pr_a['rev'], 'node_id': _nid_a, 'deleted': True})
                 for _nd_a in _nodes_a:
@@ -678,6 +678,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 keep = [x for x in old if x.get('unseen') and x.get('id') not in have]
                 if keep:
                     new['nodes'] = list(new.get('nodes') or []) + keep
+                _prev_rev = int((db.get('projects', {}).get(pk) or {}).get('rev') or 0)
+                new['rev'] = _prev_rev + 1
                 db['projects'][pk] = new
             update_db(_mut)
             return self._json(200, {'ok': True})
