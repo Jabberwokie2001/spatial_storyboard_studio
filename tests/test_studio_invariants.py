@@ -716,6 +716,37 @@ class StudioInvariantTests(unittest.TestCase):
         self.assertIn("/api/ops/apply", srv_src)
         self.assertIn("'rev_conflict'", srv_src)
 
+    def test_ops_apply_end_to_end_rev_conflict(self):
+        import http.server, json, threading, urllib.error, urllib.request
+        tok = getattr(ss, 'TOKEN', None) or getattr(ss, 'STUDIO_TOKEN', None) or getattr(ss, 'SESSION_TOKEN', '')
+        srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), ss.StoryboardHandler)
+        port = srv.server_address[1]
+        th = threading.Thread(target=srv.serve_forever, daemon=True)
+        th.start()
+        def _post(path, payload):
+            data = json.dumps(payload).encode('utf-8')
+            req = urllib.request.Request(f'http://127.0.0.1:{port}{path}', data=data, headers={'Content-Type': 'application/json', 'Host': f'127.0.0.1:{port}', 'X-Studio-Token': str(tok)}, method='POST')
+            try:
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    return r.status, json.loads(r.read().decode('utf-8'))
+            except urllib.error.HTTPError as e:
+                return e.code, json.loads(e.read().decode('utf-8'))
+        try:
+            pk = '_t_ops_e2e'
+            c0, _ = _post('/api/state', {'project': pk, 'state': {'nodes': [{'id': 'n1', 'x': 1, 'y': 2, 'txt': 'a'}, {'id': 'n2', 'x': 5, 'y': 6, 'txt': 'b'}], 'edges': [{'from': 'n1', 'to': 'n2'}]}})
+            self.assertEqual(c0, 200)
+            c1, d1 = _post('/api/ops/apply', {'project': pk, 'expected_rev': 0, 'op': {'type': 'set_text', 'node_id': 'n1', 'txt': 'updated'}})
+            self.assertEqual((c1, d1.get('rev')), (200, 1))
+            c_cf, d_cf = _post('/api/ops/apply', {'project': pk, 'expected_rev': 0, 'op': {'type': 'move_node', 'node_id': 'n1', 'x': 9, 'y': 9}})
+            self.assertEqual((c_cf, d_cf.get('error')), (409, 'rev_conflict'))
+            c2, d2 = _post('/api/ops/apply', {'project': pk, 'expected_rev': 1, 'op': {'type': 'move_node', 'node_id': 'n1', 'x': 10.5, 'y': 20.25}})
+            self.assertEqual((c2, d2.get('rev')), (200, 2))
+            c3, d3 = _post('/api/ops/apply', {'project': pk, 'expected_rev': 2, 'op': {'type': 'delete_node', 'node_id': 'n1'}})
+            self.assertEqual((c3, d3.get('deleted'), d3.get('rev')), (200, True, 3))
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
     def test_boundary_edge_tuples_and_ledgers(self):
         import json, pathlib, re
         rt = pathlib.Path(__file__).resolve().parent.parent
