@@ -370,16 +370,32 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             _nid_a = str(_op.get('node_id') or '').strip()[:120]
             _pk_a = str(body.get('project') or 'sky_mmo')
             _exp_r = body.get('expected_rev')
-            if _otype != 'set_text' or not _nid_a:
+            if _otype not in ('set_text', 'move_node', 'delete_node') or not _nid_a:
                 return self._json(400, {'ok': False, 'error': 'unsupported_op_or_node'})
             def _apply_mut(_db_a):
                 _pr_a = _db_a.setdefault('projects', {}).setdefault(_pk_a, {'nodes': [], 'edges': []})
                 _cur_r = int(_pr_a.get('rev') or 0)
                 if _exp_r is not None and int(_exp_r) != _cur_r:
                     return (409, {'ok': False, 'error': 'rev_conflict', 'rev': _cur_r})
-                for _nd_a in _pr_a.setdefault('nodes', []):
+                _nodes_a = _pr_a.setdefault('nodes', [])
+                if _otype == 'delete_node':
+                    _kept_a = [n for n in _nodes_a if not (isinstance(n, dict) and str(n.get('id') or '') == _nid_a)]
+                    if len(_kept_a) == len(_nodes_a):
+                        return (404, {'ok': False, 'error': 'node_not_found'})
+                    _pr_a['nodes'] = _kept_a
+                    _pr_a['edges'] = [e for e in (_pr_a.get('edges') or []) if not (isinstance(e, dict) and _nid_a in (str(e.get('from') or ''), str(e.get('to') or '')))]
+                    _pr_a['rev'] = _cur_r + 1
+                    return (200, {'ok': True, 'rev': _pr_a['rev'], 'node_id': _nid_a, 'deleted': True})
+                for _nd_a in _nodes_a:
                     if isinstance(_nd_a, dict) and str(_nd_a.get('id') or '') == _nid_a:
-                        _nd_a['txt'] = str(_op.get('txt') or '')[:2000]
+                        if _otype == 'move_node':
+                            import math as _m_op
+                            _nx, _ny = float(_op.get('x', _nd_a.get('x', 0))), float(_op.get('y', _nd_a.get('y', 0)))
+                            if not (_m_op.isfinite(_nx) and _m_op.isfinite(_ny)):
+                                return (400, {'ok': False, 'error': 'non_finite_coords'})
+                            _nd_a['x'], _nd_a['y'] = round(_nx, 3), round(_ny, 3)
+                        else:
+                            _nd_a['txt'] = str(_op.get('txt') or '')[:2000]
                         _pr_a['rev'] = _cur_r + 1
                         return (200, {'ok': True, 'rev': _pr_a['rev'], 'node_id': _nid_a})
                 return (404, {'ok': False, 'error': 'node_not_found'})

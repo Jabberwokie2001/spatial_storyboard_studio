@@ -716,37 +716,37 @@ class StudioInvariantTests(unittest.TestCase):
         self.assertIn("/api/ops/apply", srv_src)
         self.assertIn("'rev_conflict'", srv_src)
 
-def test_boundary_edge_tuples_and_ledgers():
-    import json, pathlib, re
-    rt = pathlib.Path(__file__).resolve().parent.parent
-    html = (rt / 'out' / 'spatial_storyboard_studio.html').read_text(encoding='utf-8')
-    assert not re.search(r'edges\.push\(\s*\{\s*a\s*:', html), 'edges must use [from, to] tuples'
-    assert (rt / 'scripts' / 'trellis_batch.py').is_file()
-    assert (rt / 'scripts' / 'trellis_stub_example.py').is_file()
-    assert (rt / 'scripts' / 'blender_motion_clip.py').is_file()
-    sf = rt / 'ledgers' / 'storyboard_state.json'
-    if sf.is_file():
-        db = json.loads(sf.read_text(encoding='utf-8-sig'))
-        for pk, pv in (db.get('projects') or {}).items():
-            for e in (pv.get('edges') or []):
-                assert isinstance(e, list) and len(e) == 2, f'bad edge in {pk}: {e!r}'
-    qf = rt / 'ledgers' / 'studio_job_queue.json'
-    if qf.is_file():
-        for row in json.loads(qf.read_text(encoding='utf-8-sig')):
-            for k in ('id', 'node_id', 'tool', 'status'):
-                assert k in row, f'missing queue key {k}: {row!r}'
+    def test_boundary_edge_tuples_and_ledgers(self):
+        import json, pathlib, re
+        rt = pathlib.Path(__file__).resolve().parent.parent
+        html = (rt / 'out' / 'spatial_storyboard_studio.html').read_text(encoding='utf-8')
+        assert not re.search(r'edges\.push\(\s*\{\s*a\s*:', html), 'edges must use [from, to] tuples'
+        assert (rt / 'scripts' / 'trellis_batch.py').is_file()
+        assert (rt / 'scripts' / 'trellis_stub_example.py').is_file()
+        assert (rt / 'scripts' / 'blender_motion_clip.py').is_file()
+        sf = rt / 'ledgers' / 'storyboard_state.json'
+        if sf.is_file():
+            db = json.loads(sf.read_text(encoding='utf-8-sig'))
+            for pk, pv in (db.get('projects') or {}).items():
+                for e in (pv.get('edges') or []):
+                    assert isinstance(e, list) and len(e) == 2, f'bad edge in {pk}: {e!r}'
+        qf = rt / 'ledgers' / 'studio_job_queue.json'
+        if qf.is_file():
+            for row in json.loads(qf.read_text(encoding='utf-8-sig')):
+                for k in ('id', 'node_id', 'tool', 'status'):
+                    assert k in row, f'missing queue key {k}: {row!r}'
 
 
-def test_puffer_env_stub_reset_step_respawn():
-    import puffer_env_stub as pe
-    env = pe.StoryboardUnitEnv({'hp': 10.0, 'respawn_s': 0.5}, dt=0.25)
-    obs0, _ = env.reset(7)
-    assert len(obs0) == 7
-    obs1, _, _, _, info1 = env.step((0.1, 0.2, 1.0, 12.0))
-    assert info1.get('respawning') is True and obs1[6] == 1.0
-    env.step((0.0, 0.0, 0.0, 0.0))
-    obs3, _, _, _, _ = env.step((0.0, 0.0, 0.0, 0.0))
-    assert obs3[6] == 0.0
+    def test_puffer_env_stub_reset_step_respawn(self):
+        import puffer_env_stub as pe
+        env = pe.StoryboardUnitEnv({'hp': 10.0, 'respawn_s': 0.5}, dt=0.25)
+        obs0, _ = env.reset(7)
+        assert len(obs0) == 7
+        obs1, _, _, _, info1 = env.step((0.1, 0.2, 1.0, 12.0))
+        assert info1.get('respawning') is True and obs1[6] == 1.0
+        env.step((0.0, 0.0, 0.0, 0.0))
+        obs3, _, _, _, _ = env.step((0.0, 0.0, 0.0, 0.0))
+        assert obs3[6] == 0.0
 
 
 
