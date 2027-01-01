@@ -29,12 +29,18 @@ def _validate_freeform_ast(code: str) -> str:
             mod = (node.module or '').split('.')[0]
             if node.level or mod not in allowed_mods:
                 return f'disallowed_import:{node.module}'
+            if mod == 'bpy' and any(a.name.split('.')[0] in {'ops', 'app', 'utils'} for a in node.names):
+                return 'disallowed_bpy_operator'
+            if (node.module or '').startswith('bpy.ops'):
+                return 'disallowed_bpy_operator'
         elif isinstance(node, _ast.Call) and isinstance(node.func, _ast.Name):
             if node.func.id in banned_calls:
                 return f'disallowed_call:{node.func.id}'
         elif isinstance(node, _ast.Attribute):
             if node.attr.startswith('__') or node.attr in {'modules', 'system', 'popen', 'Popen', 'run', 'unlink', 'rmdir', 'rmtree', 'remove'}:
                 return f'disallowed_attr:{node.attr}'
+            if node.attr in {'wm', 'script', 'preferences'} and isinstance(node.value, _ast.Attribute) and node.value.attr == 'ops':
+                return 'disallowed_bpy_operator'
     if any(tok in code for tok in ('bpy.ops.wm.', 'bpy.ops.script.', 'bpy.ops.preferences.')):
         return 'disallowed_bpy_operator'
     return ''

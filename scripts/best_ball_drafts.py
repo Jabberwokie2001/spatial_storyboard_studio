@@ -12,13 +12,15 @@ CIRCLE3.mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import iterative_mesh_step as ims
 
-def _quality_gate(glb_rel: str, max_tris: int, iou: float | None = None, min_iou: float = 0.35) -> tuple[bool, str]:
+def _quality_gate(glb_rel: str, max_tris: int, iou: float | None = None, min_iou: float = 0.35, min_tris: int = 0) -> tuple[bool, str]:
     gp = OUT / glb_rel
     if not gp.is_file():
         return False, 'missing_glb'
     m = trimesh.load(gp, force='mesh')
     if not isinstance(m, trimesh.Trimesh) or len(m.faces) == 0:
         return False, 'empty_mesh'
+    if min_tris > 0 and len(m.faces) < min_tris:
+        return False, f'under_budget:{len(m.faces)}'
     if len(m.faces) > max_tris:
         return False, f'over_budget:{len(m.faces)}'
     ext = np.asarray(m.bounds[1] - m.bounds[0], dtype=np.float64)
