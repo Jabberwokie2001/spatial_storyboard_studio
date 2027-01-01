@@ -2,7 +2,7 @@
 import json, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUT_HTML = ROOT / "out" / "simmra_fighter_cockpit.html"
+OUT_HTML = ROOT / "out" / "simmra_fighter_cockpit_legacy.html"
 OUT_HTML.parent.mkdir(parents=True, exist_ok=True)
 
 def _load_city(name: str) -> dict:
