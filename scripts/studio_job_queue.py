@@ -64,13 +64,13 @@ def recover_stale_running(lease_s: float = 300.0, path=DEFAULT_QUEUE, now: float
             save_queue(items, path)
     return recovered
 
-def drain_queue(runner, path=DEFAULT_QUEUE, max_jobs: int = 16, lease_s: float = 300.0):
+def drain_queue(runner, path=DEFAULT_QUEUE, max_jobs: int = 16, lease_s: float = 300.0, project=None):
     recover_stale_running(lease_s=lease_s, path=path)
     done = list()
     while len(done) < max(1, int(max_jobs)):
         with _LOCK:
             items = load_queue(path)
-            pending = sorted((it for it in items if it.get('status') == 'pending'), key=lambda x: int(x.get('order', 0)))
+            _pf = str(project or '').strip(); pending = sorted((it for it in items if it.get('status') == 'pending' and (not _pf or str(it.get('project') or '') == _pf)), key=lambda x: int(x.get('order', 0)))
             if not pending:
                 break
             target_id = pending.__getitem__(0).get('id')

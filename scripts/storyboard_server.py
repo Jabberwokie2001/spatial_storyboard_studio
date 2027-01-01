@@ -219,11 +219,14 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             return self._json(200, {'ok': True, 'project': _qproj, 'root': _rel_root, 'groups': groups})
         u = urllib.parse.urlparse(self.path)
         if u.path == '/api/state':
-            proj = urllib.parse.parse_qs(u.query).get('project', ['sky_mmo'])[0]
+            _qs_s = urllib.parse.parse_qs(u.query)
+            proj = _qs_s.get('project', ['sky_mmo'])[0]
+            _ack_u = _qs_s.get('ack_unseen', ['0'])[0] == '1'
             def _seen(db):
                 st = db.get('projects', {}).get(proj)
-                for x in (st or {}).get('nodes') or []:
-                    x.pop('unseen', None)
+                if _ack_u:
+                    for x in (st or {}).get('nodes') or []:
+                        x.pop('unseen', None)
                 return st
             return self._json(200, {'project': proj, 'state': update_db(_seen)})
         def _env_ledger_file(_stem, _pr, _mp):
@@ -492,7 +495,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                         _db_cur.setdefault('projects', {}).setdefault(_p_cur, {'nodes': [], 'edges': []}).setdefault('nodes', []).append(_nn_q)
                     update_db(_append_q)
                 return {'dispatched': True, 'ok': bool(_res_q.get('ok')), 'tool': str(jb.get('tool') or 'auto'), 'node_id': _nid_q}
-            _done = _jq.drain_queue(_exec_job, path=_qp, max_jobs=_lim)
+            _done = _jq.drain_queue(_exec_job, path=_qp, max_jobs=_lim, project=body.get('project'))
             return self._json(200, {'ok': True, 'ran': len(_done), 'items': _done})
         if self.path == '/api/environment':
             _lt = str(body.get('lighting') or 'day').lower()
