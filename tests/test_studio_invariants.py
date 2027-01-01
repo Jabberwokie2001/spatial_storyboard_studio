@@ -676,6 +676,20 @@ class StudioInvariantTests(unittest.TestCase):
             self.assertGreater(len(m_disc.faces), 0)
             self.assertGreater(float(np.min(m_disc.extents)), 0.0)
 
+    def test_typed_rules_roundtrip_and_atomic_queue_project(self):
+        import pathlib, tempfile, studio_job_queue as jq
+        with tempfile.TemporaryDirectory() as td:
+            qp = pathlib.Path(td) / 'queue.json'
+            jb = jq.enqueue_job('node_bot_1', tool='auto', notes='bot batch', path=qp, project='proj_a')
+            rows = jq.load_queue(qp)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]['id'], jb['id'])
+            self.assertEqual(rows[0]['project'], 'proj_a')
+            self.assertEqual(list(pathlib.Path(td).glob('*.tmp')), [])
+        srv_src = (pathlib.Path(__file__).resolve().parent.parent / 'scripts' / 'storyboard_server.py').read_text(encoding='utf-8')
+        self.assertIn('r if isinstance(r, dict) else str(r)[:400]', srv_src)
+        self.assertIn('project=_proj_q', srv_src)
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent
