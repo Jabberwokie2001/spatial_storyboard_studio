@@ -139,6 +139,16 @@ if (_qsMap === 'chester_ns') {
     _isl.position.set(_cx, _ch * 0.35 - 0.8, _cz); cityGrp.add(_isl);
   });
 }
+if (_qsMap.startsWith('terrain_sector_') && /^[a-z0-9_]+$/.test(_qsMap)) {
+  const _tSlug = _qsMap.replace(/^terrain_sector_/, '');
+  if (typeof THREE.GLTFLoader === 'function') {
+    new THREE.GLTFLoader().load('assets/terrain/sector_' + _tSlug + '.glb', g => {
+      g.scene.position.set(0, 0, 0);
+      g.scene.name = 'baseline_terrain_sector_' + _tSlug;
+      cityGrp.add(g.scene);
+    });
+  }
+}
 if (_qsMap === 'neon_viaduct') {
   sc.background = new THREE.Color(0x050814); if (sc.fog) sc.fog.color.setHex(0x050814); window._envLight = 'night';
   const _nvMat = new THREE.MeshStandardMaterial({ color: 0x0b1120, emissive: 0xffffff, emissiveMap: _winTx, emissiveIntensity: 1.65, roughness: 0.45 });
