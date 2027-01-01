@@ -626,9 +626,11 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             new_rel = dst_f.relative_to(OUT.resolve()).as_posix()
             return self._json(200, {'ok': True, 'subfolder': sub, 'moved': new_rel, 'copied': _do_copy})
         if self.path == '/api/state':
+            if not isinstance(body.get('state'), dict):
+                return self._json(400, {'ok': False, 'error': 'state_dict_required'})
             def _mut(db):
                 pk = body.get('project', 'sky_mmo')
-                new = body.get('state', {})
+                new = body['state']
                 old = (db.setdefault('projects', {}).get(pk) or {}).get('nodes') or []
                 have = {x.get('id') for x in new.get('nodes') or []}
                 keep = [x for x in old if x.get('unseen') and x.get('id') not in have]
