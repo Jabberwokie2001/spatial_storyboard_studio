@@ -23,8 +23,8 @@ def _validate_freeform_ast(code: str) -> str:
     for node in _ast.walk(tree):
         if isinstance(node, _ast.Import):
             for alias in node.names:
-                if alias.name.split('.')[0] not in allowed_mods:
-                    return f'disallowed_import:{alias.name}'
+                if alias.name.split('.')[0] not in allowed_mods or alias.name.startswith('bpy.ops'):
+                    return 'disallowed_bpy_operator' if alias.name.startswith('bpy.ops') else f'disallowed_import:{alias.name}'
         elif isinstance(node, _ast.ImportFrom):
             mod = (node.module or '').split('.')[0]
             if node.level or mod not in allowed_mods:
@@ -37,7 +37,7 @@ def _validate_freeform_ast(code: str) -> str:
             if node.id in banned_calls or node.id.startswith('__'):
                 return f'disallowed_call:{node.id}'
         elif isinstance(node, _ast.Attribute):
-            if node.attr.startswith('_') or node.attr in {'modules', 'system', 'popen', 'Popen', 'run', 'unlink', 'rmdir', 'rmtree', 'remove'}:
+            if node.attr.startswith('_') or node.attr in {'modules', 'as_module', 'system', 'popen', 'Popen', 'run', 'unlink', 'rmdir', 'rmtree', 'remove'}:
                 return f'disallowed_attr:{node.attr}'
             if node.attr in {'wm', 'script', 'preferences'} and isinstance(node.value, _ast.Attribute) and node.value.attr == 'ops':
                 return 'disallowed_bpy_operator'

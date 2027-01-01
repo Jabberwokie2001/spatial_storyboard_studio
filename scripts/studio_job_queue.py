@@ -26,7 +26,7 @@ def save_queue(items, path=DEFAULT_QUEUE):
         raise
     return items
 
-def enqueue_job(node_id, tool='auto', notes='', path=DEFAULT_QUEUE, project=''):
+def enqueue_job(node_id, tool='auto', notes='', path=DEFAULT_QUEUE, project='', node=None, linked=''):
     with _LOCK:
         items = load_queue(path)
         next_ord = max((int(it.get('order', 0)) for it in items), default=0) + 1
@@ -37,6 +37,8 @@ def enqueue_job(node_id, tool='auto', notes='', path=DEFAULT_QUEUE, project=''):
             'tool': str(tool or 'auto'),
             'notes': str(notes or ''),
             'project': str(project or ''),
+            'linked': str(linked or ''),
+            **({'node': node} if isinstance(node, dict) else {}),
             'status': 'pending',
             'result': None,
             'error': '',

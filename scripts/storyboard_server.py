@@ -404,15 +404,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             _proj_q = str(body.get('project') or '').strip()
             if not _proj_q:
                 _proj_q = str((json.loads(LEDGER.read_text(encoding='utf-8')) if LEDGER.exists() else {}).get('active') or 'default')
-            _jb = _jq.enqueue_job(body.get('node_id', ''), tool=body.get('tool', 'auto'), notes=body.get('notes', ''), path=_qp, project=_proj_q)
-            if isinstance(_jb, dict):
-                _jb['project'] = _proj_q
-                _q_saved = _jq.load_queue(_qp)
-                for _qi in reversed(_q_saved):
-                    if isinstance(_qi, dict) and _qi.get('id') == _jb.get('id'):
-                        _qi['project'] = _proj_q
-                        break
-                _jq.save_queue(_q_saved, _qp)
+            _jb = _jq.enqueue_job(body.get('node_id', ''), tool=body.get('tool', 'auto'), notes=body.get('notes', ''), path=_qp, project=_proj_q, node=body.get('node'), linked=body.get('linked', ''))
             if isinstance(body.get('node'), dict) or body.get('linked'):
                 _qall = _jq.load_queue(_qp)
                 for _row in _qall:
