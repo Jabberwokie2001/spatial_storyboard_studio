@@ -40,8 +40,18 @@ const prog = (vs, fs) => {
   gl.linkProgram(p);
   return p;
 };
-const elevGLSL = `float elev(float x, float z) {
-  return 9.5 * sin(x * 0.011) * cos(z * 0.011) + 4.2 * sin(x * 0.023 + z * 0.019 + 0.7) + 1.6 * cos(x * 0.053 - z * 0.047);
+const elevGLSL = `uniform vec4 uStamps[24];
+uniform int uStampCount;
+float elev(float x, float z) {
+  float h = 9.5 * sin(x * 0.011) * cos(z * 0.011) + 4.2 * sin(x * 0.023 + z * 0.019 + 0.7) + 1.6 * cos(x * 0.053 - z * 0.047);
+  for (int i = 0; i < 24; i++) {
+    if (i >= uStampCount) break;
+    vec4 s = uStamps[i];
+    float dx = x - s.x;
+    float dz = z - s.y;
+    h += s.w * exp(-(dx * dx + dz * dz) / (2.0 * s.z * s.z));
+  }
+  return h;
 }`;
 const tVS = `#version 300 es
 precision highp float;
@@ -73,6 +83,11 @@ void main() {
   vec3 albedo = mix(vec3(0.11, 0.23, 0.10), vec3(0.32, 0.44, 0.21), k);
   vec3 sunCol = mix(vec3(1.0, 0.97, 0.90), vec3(1.0, 0.52, 0.26), low);
   vec3 lit = albedo * (0.28 + 0.85 * ndl * sunCol);
+  float slope = length(vec2(dFdx(vElev), dFdy(vElev)));
+  float basin = clamp((-1.2 - vElev) * 0.45, 0.0, 1.0);
+  float cascade = smoothstep(0.14, 0.34, slope) * clamp((vElev + 2.0) * 0.25, 0.0, 1.0);
+  vec3 streamCol = mix(vec3(0.12, 0.44, 0.62), vec3(0.88, 0.95, 0.99), clamp(slope * 2.6, 0.0, 1.0));
+  lit = mix(lit, streamCol, clamp(max(basin * 0.82, cascade * 0.58), 0.0, 0.88));
   vec3 horizon = mix(vec3(0.64, 0.78, 0.92), vec3(0.95, 0.56, 0.34), low);
   float fog = clamp(vDist / 195.0, 0.0, 1.0);
   o = vec4(mix(lit, horizon, fog * fog), 1.0);
@@ -275,6 +290,14 @@ const vp = mul(persp(1.05, cv.width / cv.height, 0.2, 240), view(camX, ey, camZ,
 gl.clearColor(0.62, 0.76, 0.90, 1);
 gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 gl.useProgram(terrP);
+  const sArr = new Float32Array(96);
+  for (let i = 0; i < Math.min(24, stamps.length); i++) {
+    sArr[i * 4] = stamps[i].x; sArr[i * 4 + 1] = stamps[i].z;
+    sArr[i * 4 + 2] = stamps[i].r; sArr[i * 4 + 3] = stamps[i].dh;
+  }
+  gl.uniform3f(gl.getUniformLocation(terrP, 'uSunDir'), sx, sy, sz);
+  gl.uniform4fv(gl.getUniformLocation(terrP, 'uStamps'), sArr);
+  gl.uniform1i(gl.getUniformLocation(terrP, 'uStampCount'), Math.min(24, stamps.length));
 gl.uniform2f(gl.getUniformLocation(terrP, 'uCam'), camX, camZ);
 gl.uniformMatrix4fv(gl.getUniformLocation(terrP, 'uVP'), false, vp);
 gl.bindVertexArray(tVao);
@@ -290,6 +313,8 @@ gl.bufferData(gl.ARRAY_BUFFER, inst, gl.DYNAMIC_DRAW);
 gl.drawArraysInstanced(gl.TRIANGLES, 0, treeV.length / 3, inst.length / 4);
 gl.useProgram(grassP);
   gl.uniform3f(gl.getUniformLocation(grassP, 'uSunDir'), sx, sy, sz);
+  gl.uniform4fv(gl.getUniformLocation(grassP, 'uStamps'), sArr);
+  gl.uniform1i(gl.getUniformLocation(grassP, 'uStampCount'), Math.min(24, stamps.length));
 gl.uniform2f(gl.getUniformLocation(grassP, 'uCam'), camX, camZ);
 gl.uniform1f(gl.getUniformLocation(grassP, 'uTime'), now * 0.001);
 gl.uniformMatrix4fv(gl.getUniformLocation(grassP, 'uVP'), false, vp);
