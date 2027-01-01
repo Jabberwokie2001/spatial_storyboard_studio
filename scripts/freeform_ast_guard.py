@@ -33,11 +33,11 @@ def _validate_freeform_ast(code: str) -> str:
                 return 'disallowed_bpy_operator'
             if (node.module or '').startswith('bpy.ops'):
                 return 'disallowed_bpy_operator'
-        elif isinstance(node, _ast.Call) and isinstance(node.func, _ast.Name):
-            if node.func.id in banned_calls:
-                return f'disallowed_call:{node.func.id}'
+        elif isinstance(node, _ast.Name):
+            if node.id in banned_calls or node.id.startswith('__'):
+                return f'disallowed_call:{node.id}'
         elif isinstance(node, _ast.Attribute):
-            if node.attr.startswith('__') or node.attr in {'modules', 'system', 'popen', 'Popen', 'run', 'unlink', 'rmdir', 'rmtree', 'remove'}:
+            if node.attr.startswith('_') or node.attr in {'modules', 'system', 'popen', 'Popen', 'run', 'unlink', 'rmdir', 'rmtree', 'remove'}:
                 return f'disallowed_attr:{node.attr}'
             if node.attr in {'wm', 'script', 'preferences'} and isinstance(node.value, _ast.Attribute) and node.value.attr == 'ops':
                 return 'disallowed_bpy_operator'
