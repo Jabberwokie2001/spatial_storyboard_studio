@@ -452,7 +452,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 with _urq.urlopen(_rq_q, timeout=180) as _resp_q:
                     _res_q = json.loads(_resp_q.read().decode('utf-8'))
                 if isinstance(_res_q.get('next_node'), dict):
-                    _nn_q = _res_q['next_node']
+                    _nn_q = dict(_res_q['next_node'], unseen=True)
                     def _append_q(_db_cur):
                         _p_cur = str(jb.get('project') or _db_cur.get('active') or _pk_q)
                         _db_cur.setdefault('projects', {}).setdefault(_p_cur, {'nodes': [], 'edges': []}).setdefault('nodes', []).append(_nn_q)
@@ -657,7 +657,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             title_s = str(nd.get('t', '')).strip()
             notes_s = str(nd.get('txt', '')).strip()
             blob = (title_s + ' ' + notes_s).lower()
-            sid = 'step_' + str(int(time.time() * 1000) % 1000000)
+            sid = 'step_' + __import__('uuid').uuid4().hex[:12]
             img_rel, extra = '', ''
             _explicit_tool = str(body.get('tool', '') or '').strip().lower() not in ('', 'auto')
             if _explicit_tool or any(k in blob for k in ('3d', 'mesh', 'triangle', 'fidelity', 'glb', 'model', 'hull')):
