@@ -342,10 +342,10 @@ class StudioInvariantTests(unittest.TestCase):
 
 
     def test_boundary_edge_tuples_wrapper(self):
-        test_boundary_edge_tuples_and_ledgers()
+        self.test_boundary_edge_tuples_and_ledgers()
 
     def test_puffer_env_stub_wrapper(self):
-        test_puffer_env_stub_reset_step_respawn()
+        self.test_puffer_env_stub_reset_step_respawn()
 
 
     def test_starter_buildings_assets(self):
