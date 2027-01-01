@@ -320,50 +320,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             sys.stderr.write(_tb.format_exc() + '\n')
             return self._json(500, {'ok': False, 'error': 'internal_error'})
 
-    def _do_POST_inner(self):
-        try:
-            n = int(self.headers.get('Content-Length', '0'))
-        except ValueError:
-            return self._json(400, {'ok': False, 'error': 'invalid_content_length'})
-        if n < 0 or n > 24 * 1024 * 1024:
-            return self._json(413, {'ok': False, 'error': 'payload_too_large'})
-        body = json.loads(self.rfile.read(n).decode('utf-8')) if n else {}
-        if self.path == '/api/queue':
-            import sys as _sys_q
-            _sys_q.path.insert(0, str(APP_ROOT / 'scripts'))
-            import studio_job_queue as _jq
-            _qp = STUDIO_ROOT / 'ledgers' / 'studio_job_queue.json'
-            _proj_q = str(body.get('project') or '').strip()
-            if not _proj_q:
-                _proj_q = str((json.loads(LEDGER.read_text(encoding='utf-8')) if LEDGER.exists() else {}).get('active') or 'default')
-            _jb = _jq.enqueue_job(body.get('node_id', ''), tool=body.get('tool', 'auto'), notes=body.get('notes', ''), path=_qp, project=_proj_q)
-            if isinstance(_jb, dict):
-                _jb['project'] = _proj_q
-                _q_saved = _jq.load_queue(_qp)
-                for _qi in reversed(_q_saved):
-                    if isinstance(_qi, dict) and _qi.get('id') == _jb.get('id'):
-                        _qi['project'] = _proj_q
-                        break
-                _jq.save_queue(_q_saved, _qp)
-            if isinstance(body.get('node'), dict) or body.get('linked'):
-                _qall = _jq.load_queue(_qp)
-                for _row in _qall:
-                    if _row.get('id') == _jb.get('id'):
-                        if isinstance(body.get('node'), dict):
-                            _row['node'] = body['node']
-                        if body.get('linked'):
-                            _row['linked'] = str(body['linked'])[:1200]
-                _jq.save_queue(_qall, _qp)
-            return self._json(200, {'ok': True, 'job': _jb})
-        if self.path == '/api/queue/remove':
-            import sys as _sys_qr
-            _sys_qr.path.insert(0, str(APP_ROOT / 'scripts'))
-            import studio_job_queue as _jqr
-            _qp = STUDIO_ROOT / 'ledgers' / 'studio_job_queue.json'
-            _jid = str(body.get('id') or '')
-            _kept = [x for x in _jqr.load_queue(_qp) if str(x.get('id')) != _jid]
-            _jqr.save_queue(_kept, _qp)
-            return self._json(200, {'ok': True, 'remaining': len(_kept)})
+    def _handle_ops_post(self, body):
         if self.path == '/api/ops/apply':
             _op = body.get('op') if isinstance(body.get('op'), dict) else body
             _otype = str(_op.get('type') or '').strip()
@@ -429,6 +386,54 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 return self._json(200, {'ok': True, 'model': _mdl, 'op': {'type': 'set_text', 'node_id': nid, 'txt': _nt}})
             except Exception as _exc:
                 return self._json(200, {'ok': True, 'fallback': str(_exc)[:120], 'op': {'type': 'set_text', 'node_id': nid, 'txt': note}})
+        return None
+
+    def _do_POST_inner(self):
+        try:
+            n = int(self.headers.get('Content-Length', '0'))
+        except ValueError:
+            return self._json(400, {'ok': False, 'error': 'invalid_content_length'})
+        if n < 0 or n > 24 * 1024 * 1024:
+            return self._json(413, {'ok': False, 'error': 'payload_too_large'})
+        body = json.loads(self.rfile.read(n).decode('utf-8')) if n else {}
+        if self.path == '/api/queue':
+            import sys as _sys_q
+            _sys_q.path.insert(0, str(APP_ROOT / 'scripts'))
+            import studio_job_queue as _jq
+            _qp = STUDIO_ROOT / 'ledgers' / 'studio_job_queue.json'
+            _proj_q = str(body.get('project') or '').strip()
+            if not _proj_q:
+                _proj_q = str((json.loads(LEDGER.read_text(encoding='utf-8')) if LEDGER.exists() else {}).get('active') or 'default')
+            _jb = _jq.enqueue_job(body.get('node_id', ''), tool=body.get('tool', 'auto'), notes=body.get('notes', ''), path=_qp, project=_proj_q)
+            if isinstance(_jb, dict):
+                _jb['project'] = _proj_q
+                _q_saved = _jq.load_queue(_qp)
+                for _qi in reversed(_q_saved):
+                    if isinstance(_qi, dict) and _qi.get('id') == _jb.get('id'):
+                        _qi['project'] = _proj_q
+                        break
+                _jq.save_queue(_q_saved, _qp)
+            if isinstance(body.get('node'), dict) or body.get('linked'):
+                _qall = _jq.load_queue(_qp)
+                for _row in _qall:
+                    if _row.get('id') == _jb.get('id'):
+                        if isinstance(body.get('node'), dict):
+                            _row['node'] = body['node']
+                        if body.get('linked'):
+                            _row['linked'] = str(body['linked'])[:1200]
+                _jq.save_queue(_qall, _qp)
+            return self._json(200, {'ok': True, 'job': _jb})
+        if self.path == '/api/queue/remove':
+            import sys as _sys_qr
+            _sys_qr.path.insert(0, str(APP_ROOT / 'scripts'))
+            import studio_job_queue as _jqr
+            _qp = STUDIO_ROOT / 'ledgers' / 'studio_job_queue.json'
+            _jid = str(body.get('id') or '')
+            _kept = [x for x in _jqr.load_queue(_qp) if str(x.get('id')) != _jid]
+            _jqr.save_queue(_kept, _qp)
+            return self._json(200, {'ok': True, 'remaining': len(_kept)})
+        if self.path in ('/api/ops/apply', '/api/ops/propose'):
+            return self._handle_ops_post(body)
         if self.path == '/api/ops/verdict':
             _verdict = str(body.get('verdict') or '').strip().lower()
             if _verdict not in ('approve', 'edit', 'cross_out'):
