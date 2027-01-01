@@ -36,6 +36,7 @@ def enqueue_job(node_id, tool='auto', notes='', path=DEFAULT_QUEUE, project=''):
             'node_id': str(node_id),
             'tool': str(tool or 'auto'),
             'notes': str(notes or ''),
+            'project': str(project or ''),
             'status': 'pending',
             'result': None,
             'error': '',
@@ -44,7 +45,25 @@ def enqueue_job(node_id, tool='auto', notes='', path=DEFAULT_QUEUE, project=''):
         save_queue(items, path)
         return job
 
-def drain_queue(runner, path=DEFAULT_QUEUE, max_jobs: int = 16):
+def recover_stale_running(lease_s: float = 300.0, path=DEFAULT_QUEUE, now: float | None = None) -> int:
+    ts = float(time.time() if now is None else now)
+    recovered = 0
+    with _LOCK:
+        items = load_queue(path)
+        for it in items:
+            if it.get('status') != 'running':
+                continue
+            hb = float(it.get('heartbeat_at') or it.get('started_at') or 0.0)
+            if ts - hb >= float(lease_s):
+                it['status'] = 'pending'
+                it['error'] = 'lease_expired_recovered'
+                recovered += 1
+        if recovered:
+            save_queue(items, path)
+    return recovered
+
+def drain_queue(runner, path=DEFAULT_QUEUE, max_jobs: int = 16, lease_s: float = 300.0):
+    recover_stale_running(lease_s=lease_s, path=path)
     done = list()
     while len(done) < max(1, int(max_jobs)):
         with _LOCK:
@@ -54,7 +73,7 @@ def drain_queue(runner, path=DEFAULT_QUEUE, max_jobs: int = 16):
                 break
             target_id = pending.__getitem__(0).get('id')
             job = next(it for it in items if it.get('id') == target_id)
-            job.update({'status': 'running'})
+            _now = time.time(); job.update({'status': 'running', 'started_at': _now, 'heartbeat_at': _now})
             save_queue(items, path)
         try:
             res = runner(dict(job))
