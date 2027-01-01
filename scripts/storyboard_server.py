@@ -336,7 +336,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             _proj_q = str(body.get('project') or '').strip()
             if not _proj_q:
                 _proj_q = str((json.loads(LEDGER.read_text(encoding='utf-8')) if LEDGER.exists() else {}).get('active') or 'default')
-            _jb = _jq.enqueue_job(body.get('node_id', ''), tool=body.get('tool', 'auto'), notes=body.get('notes', ''), path=_qp)
+            _jb = _jq.enqueue_job(body.get('node_id', ''), tool=body.get('tool', 'auto'), notes=body.get('notes', ''), path=_qp, project=_proj_q)
             if isinstance(_jb, dict):
                 _jb['project'] = _proj_q
                 _q_saved = _jq.load_queue(_qp)
@@ -512,7 +512,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                     'audio': it.get('audio'),
                     'color': str(it.get('color', '#facc15')),
                     **{k: str(it.get(k) or '')[:200] for k in ('sector', 'name', 'kind', 'model', 'sprite8')},
-                    'rules': [str(r)[:400] for r in (it.get('rules') or [])][:12],
+                    'rules': [r if isinstance(r, dict) else str(r)[:400] for r in (it.get('rules') or [])][:12],
                 })
             _spr = re.sub(r'[^a-zA-Z0-9_-]+', '_', str(body.get('project') or 'sky_mmo')).strip('_') or 'sky_mmo'
             _smp = re.sub(r'[^a-zA-Z0-9_-]+', '_', str(body.get('map') or body.get('sector') or '')).strip('_')

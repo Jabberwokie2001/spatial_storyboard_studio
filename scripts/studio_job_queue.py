@@ -13,10 +13,20 @@ def load_queue(path=DEFAULT_QUEUE):
 def save_queue(items, path=DEFAULT_QUEUE):
     p = pathlib.Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(list(items), indent=2) + '\n', encoding='utf-8')
+    import os as _os_jq, tempfile as _tf_jq
+    _fd, _tp = _tf_jq.mkstemp(dir=str(p.parent), prefix=p.name + '.', suffix='.tmp')
+    try:
+        with _os_jq.fdopen(_fd, 'w', encoding='utf-8') as _fh:
+            _fh.write(json.dumps(list(items), indent=2) + '\n')
+            _fh.flush()
+            _os_jq.fsync(_fh.fileno())
+        _os_jq.replace(_tp, p)
+    except Exception:
+        pathlib.Path(_tp).unlink(missing_ok=True)
+        raise
     return items
 
-def enqueue_job(node_id, tool='auto', notes='', path=DEFAULT_QUEUE):
+def enqueue_job(node_id, tool='auto', notes='', path=DEFAULT_QUEUE, project=''):
     with _LOCK:
         items = load_queue(path)
         next_ord = max((int(it.get('order', 0)) for it in items), default=0) + 1
