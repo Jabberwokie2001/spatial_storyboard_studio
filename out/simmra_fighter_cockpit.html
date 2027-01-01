@@ -30,7 +30,7 @@ const gridH = new THREE.GridHelper(640, 64, 0x0ea5e9, 0x0c4a6e); gridH.visible =
 let _tAmp = 1.0;
 window._hmap = null; /* scripts/dem_png_to_heightmap.py */
 (() => {
-  const m = (new URLSearchParams(location.search).get('map') || new URLSearchParams(location.search).get('sector') || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
+  const m = (new URLSearchParams(location.search).get('map') || new URLSearchParams(location.search).get('sector') || '').toLowerCase().replace(/[^a-zA-Z0-9._/-]+/g, '_');
   if (!m || m === 'default') return;
   try { const x = new XMLHttpRequest(); x.open('GET', 'assets/heightmaps/' + m + '.json', false); x.send(null); if (x.status === 200) window._hmap = JSON.parse(x.responseText); } catch (_) {}
 })();
@@ -522,7 +522,7 @@ addEventListener('keydown', ev => { if (_drw.style.display !== 'block' || !(ev.c
 (() => {
   const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:4px;margin:4px 0';
   const sel = document.createElement('select'); sel.id = 'sectorSel';
-  const opts = ['default', 'neon_viaduct', 'chester_ns'];
+  const opts = ['default', 'neon_viaduct', 'chester_ns', 'terrain_sector_alpine_peak', 'terrain_sector_archipelago_bay', 'terrain_sector_boreal_river', 'terrain_sector_citadel_terrace', 'terrain_sector_coastal_ruins', 'terrain_sector_crystal_crater', 'terrain_sector_desert_dunes', 'terrain_sector_glacial_floe', 'terrain_sector_meadow_patch', 'terrain_sector_redrock_canyon', 'terrain_sector_volcanic_ridge', 'terrain_sector_wetland_delta']; fetch('/api/placements' + location.search).then(r => r.ok ? r.json() : null).then(d => { const rows = (d && (d.items || d.placements)) || []; const seen = new Set(Array.from(sel.options).map(x => x.value)); rows.forEach(it => { const sv = it && String(it.sector || '').trim(); if (sv && !seen.has(sv)) { const o = document.createElement('option'); o.value = sv; o.textContent = sv; sel.insertBefore(o, sel.lastChild); seen.add(sv); } }); }).catch(() => {});
   if (_qsMap && !opts.includes(_qsMap)) opts.push(_qsMap);
   opts.concat(['+ new...']).forEach(s => { const o = document.createElement('option'); o.value = s; o.textContent = s; sel.appendChild(o); });
   sel.value = _qsMap || 'default'; sel.style.cssText = 'width:128px;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:4px;padding:2px 4px;font-size:11px';
