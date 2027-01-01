@@ -707,6 +707,15 @@ class StudioInvariantTests(unittest.TestCase):
             self.assertEqual(by_id[stale['id']]['error'], 'lease_expired_recovered')
             self.assertEqual(by_id[fresh['id']]['status'], 'running')
 
+    def test_ast_probes_and_ops_apply_revision(self):
+        import pathlib, freeform_ast_guard as fg
+        self.assertEqual(fg._validate_freeform_ast('x = bpy.path._os.environ'), 'disallowed_attr:_os')
+        self.assertEqual(fg._validate_freeform_ast("__builtins__.eval('1')"), 'disallowed_call:__builtins__')
+        self.assertEqual(fg._validate_freeform_ast('f = open'), 'disallowed_call:open')
+        srv_src = (pathlib.Path(__file__).resolve().parent.parent / 'scripts' / 'storyboard_server.py').read_text(encoding='utf-8')
+        self.assertIn("/api/ops/apply", srv_src)
+        self.assertIn("'rev_conflict'", srv_src)
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent

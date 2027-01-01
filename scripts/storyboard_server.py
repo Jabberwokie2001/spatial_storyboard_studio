@@ -364,6 +364,27 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             _kept = [x for x in _jqr.load_queue(_qp) if str(x.get('id')) != _jid]
             _jqr.save_queue(_kept, _qp)
             return self._json(200, {'ok': True, 'remaining': len(_kept)})
+        if self.path == '/api/ops/apply':
+            _op = body.get('op') if isinstance(body.get('op'), dict) else body
+            _otype = str(_op.get('type') or '').strip()
+            _nid_a = str(_op.get('node_id') or '').strip()[:120]
+            _pk_a = str(body.get('project') or 'sky_mmo')
+            _exp_r = body.get('expected_rev')
+            if _otype != 'set_text' or not _nid_a:
+                return self._json(400, {'ok': False, 'error': 'unsupported_op_or_node'})
+            def _apply_mut(_db_a):
+                _pr_a = _db_a.setdefault('projects', {}).setdefault(_pk_a, {'nodes': [], 'edges': []})
+                _cur_r = int(_pr_a.get('rev') or 0)
+                if _exp_r is not None and int(_exp_r) != _cur_r:
+                    return (409, {'ok': False, 'error': 'rev_conflict', 'rev': _cur_r})
+                for _nd_a in _pr_a.setdefault('nodes', []):
+                    if isinstance(_nd_a, dict) and str(_nd_a.get('id') or '') == _nid_a:
+                        _nd_a['txt'] = str(_op.get('txt') or '')[:2000]
+                        _pr_a['rev'] = _cur_r + 1
+                        return (200, {'ok': True, 'rev': _pr_a['rev'], 'node_id': _nid_a})
+                return (404, {'ok': False, 'error': 'node_not_found'})
+            _code_a, _res_a = update_db(_apply_mut)
+            return self._json(_code_a, _res_a)
         if self.path == '/api/ops/propose':
             note = str(body.get('notes') or '').strip()[:600]
             nid = str(body.get('node_id') or '').strip()[:120]
