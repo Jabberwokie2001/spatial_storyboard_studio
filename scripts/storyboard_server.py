@@ -339,6 +339,12 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             _jb = _jq.enqueue_job(body.get('node_id', ''), tool=body.get('tool', 'auto'), notes=body.get('notes', ''), path=_qp)
             if isinstance(_jb, dict):
                 _jb['project'] = _proj_q
+                _q_saved = _jq.load_queue(_qp)
+                for _qi in reversed(_q_saved):
+                    if isinstance(_qi, dict) and _qi.get('id') == _jb.get('id'):
+                        _qi['project'] = _proj_q
+                        break
+                _jq.save_queue(_q_saved, _qp)
             if isinstance(body.get('node'), dict) or body.get('linked'):
                 _qall = _jq.load_queue(_qp)
                 for _row in _qall:
