@@ -640,6 +640,42 @@ class StudioInvariantTests(unittest.TestCase):
             self.assertEqual(rep['bbox_mm'], [40.0, 40.0, 40.0])
             self.assertTrue(stl.is_file() and stl.stat().st_size > 84)
 
+    def test_ast_bpy_alias_block_and_quality_gate_min_tris(self):
+        import pathlib, tempfile, trimesh, freeform_ast_guard as fg, best_ball_drafts as bb
+        self.assertEqual(fg._validate_freeform_ast('from bpy import ops'), 'disallowed_bpy_operator')
+        self.assertEqual(fg._validate_freeform_ast('from bpy.ops import wm'), 'disallowed_bpy_operator')
+        with tempfile.TemporaryDirectory(dir=str(bb.OUT)) as td:
+            gp = pathlib.Path(td) / 'cube.glb'
+            trimesh.creation.box(extents=(1.0, 1.0, 1.0)).export(str(gp), file_type='glb')
+            rel = gp.relative_to(bb.OUT).as_posix()
+            ok_def, _ = bb._quality_gate(rel, max_tris=12000)
+            ok_min, why = bb._quality_gate(rel, max_tris=12000, min_tris=400)
+            self.assertTrue(ok_def)
+            self.assertFalse(ok_min)
+            self.assertTrue(why.startswith('under_budget:'))
+
+    def test_iterative_mesh_step_no_mirror_and_alpha_mask(self):
+        import pathlib, tempfile, numpy as np, trimesh
+        from PIL import Image
+        import iterative_mesh_step as ims
+        with tempfile.TemporaryDirectory(dir=str(ss.OUT)) as td:
+            dot_p = pathlib.Path(td) / 'dot.png'
+            arr = np.zeros((64, 64, 4), dtype=np.uint8)
+            arr[24:40, 8:22] = (230, 230, 230, 255)
+            Image.fromarray(arr, mode='RGBA').save(dot_p)
+            res_dot = ims.build_iterative_step('t_dot', img_rel=dot_p.relative_to(ss.OUT).as_posix(), remesh=False, mirror=False)
+            m_dot = trimesh.load(ss.OUT / res_dot['glb'], force='mesh')
+            self.assertLess(float(m_dot.centroid[0]), 0.0)
+            disc_p = pathlib.Path(td) / 'dark_disc.png'
+            d_arr = np.zeros((64, 64, 4), dtype=np.uint8)
+            yy, xx = np.ogrid[:64, :64]
+            d_arr[(xx - 32) ** 2 + (yy - 32) ** 2 <= 16 ** 2] = (8, 8, 8, 255)
+            Image.fromarray(d_arr, mode='RGBA').save(disc_p)
+            res_disc = ims.build_iterative_step('t_disc', img_rel=disc_p.relative_to(ss.OUT).as_posix(), remesh=False, mirror=False)
+            m_disc = trimesh.load(ss.OUT / res_disc['glb'], force='mesh')
+            self.assertGreater(len(m_disc.faces), 0)
+            self.assertGreater(float(np.min(m_disc.extents)), 0.0)
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent
