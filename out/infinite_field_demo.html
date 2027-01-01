@@ -49,7 +49,8 @@ float elev(float x, float z) {
     vec4 s = uStamps[i];
     float dx = x - s.x;
     float dz = z - s.y;
-    h += s.w * exp(-(dx * dx + dz * dz) / (2.0 * s.z * s.z));
+    float r2 = max(2.0 * s.z * s.z, 1.0);
+    h += s.w * exp(-(dx * dx + dz * dz) / r2);
   }
   return h;
 }`;
