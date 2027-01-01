@@ -690,6 +690,23 @@ class StudioInvariantTests(unittest.TestCase):
         self.assertIn('r if isinstance(r, dict) else str(r)[:400]', srv_src)
         self.assertIn('project=_proj_q', srv_src)
 
+    def test_recover_stale_running_lease(self):
+        import pathlib, tempfile, studio_job_queue as jq
+        with tempfile.TemporaryDirectory() as td:
+            qp = pathlib.Path(td) / 'queue.json'
+            stale = jq.enqueue_job('n_stale', path=qp, project='proj_a')
+            fresh = jq.enqueue_job('n_fresh', path=qp, project='proj_a')
+            items = jq.load_queue(qp)
+            items[0].update({'status': 'running', 'started_at': 100.0, 'heartbeat_at': 100.0})
+            items[1].update({'status': 'running', 'started_at': 950.0, 'heartbeat_at': 950.0})
+            jq.save_queue(items, qp)
+            n = jq.recover_stale_running(lease_s=300.0, path=qp, now=1000.0)
+            self.assertEqual(n, 1)
+            by_id = {r['id']: r for r in jq.load_queue(qp)}
+            self.assertEqual(by_id[stale['id']]['status'], 'pending')
+            self.assertEqual(by_id[stale['id']]['error'], 'lease_expired_recovered')
+            self.assertEqual(by_id[fresh['id']]['status'], 'running')
+
 def test_boundary_edge_tuples_and_ledgers():
     import json, pathlib, re
     rt = pathlib.Path(__file__).resolve().parent.parent
