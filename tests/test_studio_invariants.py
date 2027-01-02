@@ -752,6 +752,25 @@ class StudioInvariantTests(unittest.TestCase):
             srv.shutdown()
             srv.server_close()
 
+    def test_capabilities_endpoint_portable(self):
+        import http.server, json, threading, urllib.request
+        srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), ss.StoryboardHandler)
+        port = srv.server_address[1]
+        th = threading.Thread(target=srv.serve_forever, daemon=True)
+        th.start()
+        try:
+            with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/capabilities', timeout=6) as r:
+                d = json.loads(r.read().decode('utf-8'))
+            self.assertEqual(r.status, 200)
+            self.assertTrue(d.get('ok'))
+            for k in ('ollama', 'blender', 'trellis'):
+                self.assertIn(k, d)
+                self.assertIsInstance(d[k], dict)
+                self.assertIn('ok', d[k])
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
     def test_boundary_edge_tuples_and_ledgers(self):
         import json, pathlib, re
         rt = pathlib.Path(__file__).resolve().parent.parent
