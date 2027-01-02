@@ -249,8 +249,12 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             f = _env_ledger_file('scene_placements', _qs.get('project', ['sky_mmo'])[0], (_qs.get('map') or _qs.get('sector') or [''])[0])
             return self._json(200, {'items': json.loads(f.read_text(encoding='utf-8')) if f.exists() else None})
         if u.path == '/api/ollama/models':
-            _ok_ol, _names_ol = _list_ollama_models()
-            return self._json(200, {'ok': _ok_ol, 'host': _ollama_base_url(), 'models': _names_ol, 'default': _pick_installed_ollama_model('') if _names_ol else ''})
+            try:
+                _ok_ol, _names_ol = _list_ollama_models()
+                _def_ol = next((p for p in ('qwen2.5-coder:14b-instruct-q4_K_M', 'qwen3.5:4b', 'gemma4:12b') if p in _names_ol), _names_ol[0] if _names_ol else '')
+                return self._json(200, {'ok': _ok_ol, 'host': _ollama_base_url(), 'models': _names_ol, 'default': _def_ol})
+            except Exception as _exc_ol:
+                return self._json(200, {'ok': False, 'host': '', 'models': [], 'default': '', 'error': type(_exc_ol).__name__})
         if u.path == '/api/queue':
             import sys as _sys_q
             _sys_q.path.insert(0, str(APP_ROOT / 'scripts'))
