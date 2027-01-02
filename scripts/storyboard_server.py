@@ -435,15 +435,6 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             if not _proj_q:
                 _proj_q = str((json.loads(LEDGER.read_text(encoding='utf-8')) if LEDGER.exists() else {}).get('active') or 'default')
             _jb = _jq.enqueue_job(body.get('node_id', ''), tool=body.get('tool', 'auto'), notes=body.get('notes', ''), path=_qp, project=_proj_q, node=body.get('node'), linked=body.get('linked', ''))
-            if isinstance(body.get('node'), dict) or body.get('linked'):
-                _qall = _jq.load_queue(_qp)
-                for _row in _qall:
-                    if _row.get('id') == _jb.get('id'):
-                        if isinstance(body.get('node'), dict):
-                            _row['node'] = body['node']
-                        if body.get('linked'):
-                            _row['linked'] = str(body['linked'])[:1200]
-                _jq.save_queue(_qall, _qp)
             return self._json(200, {'ok': True, 'job': _jb})
         if self.path == '/api/queue/remove':
             import sys as _sys_qr
@@ -451,9 +442,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             import studio_job_queue as _jqr
             _qp = STUDIO_ROOT / 'ledgers' / 'studio_job_queue.json'
             _jid = str(body.get('id') or '')
-            _kept = [x for x in _jqr.load_queue(_qp) if str(x.get('id')) != _jid]
-            _jqr.save_queue(_kept, _qp)
-            return self._json(200, {'ok': True, 'remaining': len(_kept)})
+            _rem = _jqr.remove_job(_jid, path=_qp)
+            return self._json(200, {'ok': True, 'remaining': _rem})
         if self.path in ('/api/ops/apply', '/api/ops/propose'):
             return self._handle_ops_post(body)
         if self.path == '/api/ops/verdict':

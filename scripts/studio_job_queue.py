@@ -64,6 +64,24 @@ def recover_stale_running(lease_s: float = 300.0, path=DEFAULT_QUEUE, now: float
             save_queue(items, path)
     return recovered
 
+def remove_job(job_id, path=DEFAULT_QUEUE) -> int:
+    jid = str(job_id or '')
+    with _LOCK:
+        kept = [x for x in load_queue(path) if str(x.get('id')) != jid]
+        save_queue(kept, path)
+        return len(kept)
+
+def touch_heartbeat(job_id, path=DEFAULT_QUEUE, now: float | None = None) -> None:
+    jid = str(job_id or '')
+    ts = float(time.time() if now is None else now)
+    with _LOCK:
+        items = load_queue(path)
+        for it in items:
+            if str(it.get('id')) == jid and it.get('status') == 'running':
+                it['heartbeat_at'] = ts
+                save_queue(items, path)
+                break
+
 def drain_queue(runner, path=DEFAULT_QUEUE, max_jobs: int = 16, lease_s: float = 300.0, project=None):
     recover_stale_running(lease_s=lease_s, path=path)
     done = list()
@@ -77,11 +95,24 @@ def drain_queue(runner, path=DEFAULT_QUEUE, max_jobs: int = 16, lease_s: float =
             job = next(it for it in items if it.get('id') == target_id)
             _now = time.time(); job.update({'status': 'running', 'started_at': _now, 'heartbeat_at': _now})
             save_queue(items, path)
+        _stop_hb = threading.Event()
+        _hb_iv = max(0.05, min(30.0, float(lease_s) / 3.0))
+        def _hb_loop():
+            while not _stop_hb.wait(_hb_iv):
+                touch_heartbeat(target_id, path=path)
+        _hb_th = threading.Thread(target=_hb_loop, daemon=True)
+        _hb_th.start()
         try:
             res = runner(dict(job))
-            status, err = 'done', ''
+            if isinstance(res, dict) and res.get('ok') is False:
+                status, err = 'failed', str(res.get('error') or 'runner_returned_false')
+            else:
+                status, err = 'done', ''
         except Exception as exc:
             res, status, err = None, 'failed', str(exc)
+        finally:
+            _stop_hb.set()
+            _hb_th.join(timeout=1.0)
         with _LOCK:
             items = load_queue(path)
             for it in items:
