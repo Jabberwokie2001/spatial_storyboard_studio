@@ -67,7 +67,7 @@ def recover_stale_running(lease_s: float = 300.0, path=DEFAULT_QUEUE, now: float
 def remove_job(job_id, path=DEFAULT_QUEUE) -> int:
     jid = str(job_id or '')
     with _LOCK:
-        kept = [x for x in load_queue(path) if str(x.get('id')) != jid]
+        kept = [x for x in load_queue(path) if (str(x.get('id')) != jid or x.get('status') == 'running')]
         save_queue(kept, path)
         return len(kept)
 
@@ -93,7 +93,7 @@ def drain_queue(runner, path=DEFAULT_QUEUE, max_jobs: int = 16, lease_s: float =
                 break
             target_id = pending.__getitem__(0).get('id')
             job = next(it for it in items if it.get('id') == target_id)
-            _now = time.time(); job.update({'status': 'running', 'started_at': _now, 'heartbeat_at': _now})
+            _now = time.time(); _tok = __import__('uuid').uuid4().hex; _att = int(job.get('attempt') or 0) + 1; job.update({'status': 'running', 'started_at': _now, 'heartbeat_at': _now, 'attempt': _att, 'lease_token': _tok})
             save_queue(items, path)
         _stop_hb = threading.Event()
         _hb_iv = max(0.05, min(30.0, float(lease_s) / 3.0))
@@ -117,7 +117,8 @@ def drain_queue(runner, path=DEFAULT_QUEUE, max_jobs: int = 16, lease_s: float =
             items = load_queue(path)
             for it in items:
                 if it.get('id') == target_id:
-                    it.update({'status': status, 'result': res, 'error': err})
+                    if it.get('lease_token') == _tok:
+                        it.update({'status': status, 'result': res, 'error': err})
                     done.append(dict(it))
                     break
             save_queue(items, path)
