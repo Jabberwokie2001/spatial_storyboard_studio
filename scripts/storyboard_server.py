@@ -254,9 +254,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 _def_ol = next((p for p in ('qwen2.5-coder:14b-instruct-q4_K_M', 'qwen3.5:4b', 'gemma4:12b') if p in _names_ol), _names_ol[0] if _names_ol else '')
             except Exception:
                 _ok_ol, _names_ol, _def_ol = False, [], ''
-            _mac_bl = '/Applications/Blender.app/Contents/MacOS/Blender'
-            _bl_p = os.environ.get('BLENDER_EXE') or shutil.which('blender') or (_mac_bl if pathlib.Path(_mac_bl).is_file() else '')
-            _bl_ok = bool(_bl_p and (pathlib.Path(_bl_p).is_file() or shutil.which(_bl_p)))
+            _bl_p = _find_blender_exe()
+            _bl_ok = bool(_bl_p)
             _tr_p = os.environ.get('TRELLIS_SCRIPT', r'C:\tools\trellis_to_glb.py')
             _tr_ok = pathlib.Path(_tr_p).is_file()
             return self._json(200, {
@@ -483,7 +482,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             target = (OUT / rel).resolve()
             if target.suffix.lower() != '.glb' or not target.is_file() or target.is_symlink() or not target.resolve().is_relative_to(aroot):
                 return self._json(400, {'error': 'glb must be an existing file under out/assets/'})
-            bl = shutil.which('blender') or os.environ.get('BLENDER_EXE') or ''
+            bl = _find_blender_exe()
             if not bl:
                 for _cand in sorted(pathlib.Path(r'C:\Program Files\Blender Foundation').glob('Blender*/blender.exe'), reverse=True):
                     bl = str(_cand)
@@ -1120,6 +1119,23 @@ if __name__ == '__main__':
     print('STORYBOARD_SERVER_READY | port=8091', flush=True)
     with socketserver.ThreadingTCPServer(('127.0.0.1', 8091), StoryboardHandler) as httpd:
         httpd.serve_forever()
+
+def _find_blender_exe() -> str:
+    env_b = str(os.environ.get('BLENDER_EXE') or '').strip()
+    if env_b and (pathlib.Path(env_b).is_file() or shutil.which(env_b)):
+        return env_b
+    which_b = shutil.which('blender')
+    if which_b:
+        return which_b
+    mac_b = '/Applications/Blender.app/Contents/MacOS/Blender'
+    if pathlib.Path(mac_b).is_file():
+        return mac_b
+    pf = pathlib.Path(os.environ.get('ProgramFiles') or r'C:\Program Files') / 'Blender Foundation'
+    if pf.is_dir():
+        hits = sorted(pf.glob('Blender*/blender.exe'), reverse=True)
+        if hits:
+            return str(hits[0])
+    return ''
 
 def _ollama_base_url() -> str:
     raw = str(os.environ.get('OLLAMA_HOST') or '').strip().rstrip('/')
