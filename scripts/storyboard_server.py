@@ -426,6 +426,9 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
         if n < 0 or n > 24 * 1024 * 1024:
             return self._json(413, {'ok': False, 'error': 'payload_too_large'})
         body = json.loads(self.rfile.read(n).decode('utf-8')) if n else {}
+        if self.path in ('/api/state', '/api/ops/apply', '/api/ops/propose', '/api/queue', '/api/queue/run') and isinstance(body, dict):
+            if _is_project_sealed(body.get('project') or ''):
+                return self._json(423, {'ok': False, 'error': 'project_sealed'})
         if self.path == '/api/queue':
             import sys as _sys_q
             _sys_q.path.insert(0, str(APP_ROOT / 'scripts'))
@@ -1109,6 +1112,20 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             return self._json(200, {'ok': True, 'cards': cards})
         self._json(404, {'error': 'unknown endpoint'})
 socketserver.ThreadingTCPServer.allow_reuse_address = True
+def _is_project_sealed(project: str) -> bool:
+    pk = str(project or '').strip()
+    if not pk:
+        return False
+    for cand in (STUDIO_ROOT / 'projects' / pk / 'project_lock.json', STUDIO_ROOT / 'out' / 'projects' / pk / 'project_lock.json'):
+        if cand.is_file():
+            try:
+                d = json.loads(cand.read_text(encoding='utf-8-sig'))
+                if d.get('sealed') is True or str(d.get('mode') or '').lower() == 'readonly' or d.get('sealed_ts'):
+                    return True
+            except Exception:
+                return True
+    return False
+
 def _find_blender_exe() -> str:
     env_b = str(os.environ.get('BLENDER_EXE') or '').strip()
     if env_b and (pathlib.Path(env_b).is_file() or shutil.which(env_b)):
