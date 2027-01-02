@@ -244,6 +244,9 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             _qs = urllib.parse.parse_qs(u.query)
             f = _env_ledger_file('scene_placements', _qs.get('project', ['sky_mmo'])[0], (_qs.get('map') or _qs.get('sector') or [''])[0])
             return self._json(200, {'items': json.loads(f.read_text(encoding='utf-8')) if f.exists() else None})
+        if u.path == '/api/ollama/models':
+            _ok_ol, _names_ol = _list_ollama_models()
+            return self._json(200, {'ok': _ok_ol, 'host': _ollama_base_url(), 'models': _names_ol, 'default': _pick_installed_ollama_model('') if _names_ol else ''})
         if u.path == '/api/queue':
             import sys as _sys_q
             _sys_q.path.insert(0, str(APP_ROOT / 'scripts'))
@@ -690,7 +693,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             return self._json(200, {'ok': True, 'path': 'assets/slices/' + fname})
         if self.path == '/api/agent_step':
             nd = body.get('node', {})
-            md = body.get('model', 'dell-daughter-qwen14b:latest')
+            md = _pick_installed_ollama_model(body.get('model') or os.environ.get('STUDIO_MODEL', ''))
             linked = str(body.get('linked', ''))[:1200]
             world = f' | Linked rules/story to respect: {linked}' if linked else ''
             title_s = str(nd.get('t', '')).strip()
@@ -1073,7 +1076,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             res = safe_quarantine_draft(str(body.get('path', '')), confirm=str(self.headers.get('X-Studio-Confirm', '')))
             return self._json(200 if res.get('ok') else 403, res)
         if self.path in ('/api/synthesize', '/api/generate', '/api/llm'):
-            md = body.get('model', 'dell-daughter-qwen14b:latest')
+            md = _pick_installed_ollama_model(body.get('model') or os.environ.get('STUDIO_MODEL', ''))
             gp = str(body.get('prompt', '')).lower()
             if gp.lstrip().startswith(('spawn ', 'forge ')) and any(k in gp for k in ('flyer', 'ufo', 'bio', 'npc', 'cryo', 'desert', 'volcanic')):
                 import subprocess as _sp
@@ -1092,3 +1095,32 @@ if __name__ == '__main__':
     print('STORYBOARD_SERVER_READY | port=8091', flush=True)
     with socketserver.ThreadingTCPServer(('127.0.0.1', 8091), StoryboardHandler) as httpd:
         httpd.serve_forever()
+
+def _ollama_base_url() -> str:
+    raw = str(os.environ.get('OLLAMA_HOST') or '').strip().rstrip('/')
+    if not raw:
+        return 'http://127.0.0.1:11434'
+    if '://' not in raw:
+        raw = 'http://' + raw
+    return raw
+
+def _list_ollama_models(timeout: float = 2.5) -> tuple[bool, list[str]]:
+    try:
+        with urllib.request.urlopen(_ollama_base_url() + '/api/tags', timeout=timeout) as _r:
+            _d = json.loads(_r.read().decode('utf-8'))
+        names = [str(m.get('name') or '') for m in (_d.get('models') or []) if isinstance(m, dict) and m.get('name')]
+        return True, names
+    except Exception:
+        return False, []
+
+def _pick_installed_ollama_model(requested: str = '') -> str:
+    ok, names = _list_ollama_models()
+    req = str(requested or '').strip()
+    if not ok or not names:
+        return req
+    if req and req in names:
+        return req
+    for pref in ('qwen2.5-coder:14b-instruct-q4_K_M', 'qwen3.5:4b', 'gemma4:12b'):
+        if pref in names:
+            return pref
+    return names[0]
