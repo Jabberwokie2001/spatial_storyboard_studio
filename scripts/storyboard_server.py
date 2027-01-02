@@ -426,9 +426,9 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
         if n < 0 or n > 24 * 1024 * 1024:
             return self._json(413, {'ok': False, 'error': 'payload_too_large'})
         body = json.loads(self.rfile.read(n).decode('utf-8')) if n else {}
-        _sealed_routes = ('/api/state', '/api/ops/apply', '/api/ops/propose', '/api/queue', '/api/queue/run', '/api/queue/remove', '/api/environment', '/api/notes/spatial', '/api/placements', '/api/project_move', '/api/slice_disk', '/api/agent_step', '/api/best_ball', '/api/draft_winner', '/api/draft_delete')
+        from project_seal import SEALED_POST_ROUTES as _sealed_routes, resolve_seal_project as _resolve_seal_project
         if self.path.split('?', 1)[0] in _sealed_routes and isinstance(body, dict):
-            _seal_proj = (body.get('project') or body.get('target_project') or ('sky_mmo' if self.path.split('?', 1)[0] != '/api/queue/run' else '')).strip()
+            _seal_proj = _resolve_seal_project(self.path, body)
             if _seal_proj:
                 body['project'] = _seal_proj
             if _seal_proj and _is_project_sealed(_seal_proj):
@@ -1119,18 +1119,8 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
         self._json(404, {'error': 'unknown endpoint'})
 socketserver.ThreadingTCPServer.allow_reuse_address = True
 def _is_project_sealed(project: str) -> bool:
-    pk = str(project or '').strip()
-    if not pk:
-        return False
-    for cand in (STUDIO_ROOT / 'projects' / pk / 'project_lock.json', STUDIO_ROOT / 'out' / 'projects' / pk / 'project_lock.json'):
-        if cand.is_file():
-            try:
-                d = json.loads(cand.read_text(encoding='utf-8-sig'))
-                if d.get('sealed') is True or str(d.get('mode') or '').lower() == 'readonly' or d.get('sealed_ts'):
-                    return True
-            except Exception:
-                return True
-    return False
+    from project_seal import is_project_sealed
+    return is_project_sealed(STUDIO_ROOT, project)
 
 def _find_blender_exe() -> str:
     env_b = str(os.environ.get('BLENDER_EXE') or '').strip()
