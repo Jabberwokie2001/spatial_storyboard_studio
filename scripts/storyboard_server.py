@@ -701,10 +701,14 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 if keep:
                     new['nodes'] = list(new.get('nodes') or []) + keep
                 _prev_rev = int((db.get('projects', {}).get(pk) or {}).get('rev') or 0)
+                _exp_s = body.get('expected_rev')
+                if _exp_s is not None and int(_exp_s) != _prev_rev:
+                    return (409, {'ok': False, 'error': 'rev_conflict', 'rev': _prev_rev})
                 new['rev'] = _prev_rev + 1
                 db['projects'][pk] = new
-            update_db(_mut)
-            return self._json(200, {'ok': True})
+                return (200, {'ok': True, 'rev': new['rev']})
+            _sc_s, _sr_s = update_db(_mut)
+            return self._json(_sc_s, _sr_s)
         if self.path == '/api/slice_disk':
             sdir = OUT / 'assets' / 'slices'
             sdir.mkdir(parents=True, exist_ok=True)
