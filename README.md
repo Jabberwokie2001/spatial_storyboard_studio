@@ -4,7 +4,7 @@ A local workspace to gather, slice, generate, iterate, and inspect visual assets
 Built for game asset workflows (2D concept sheets, 8-direction pre-rendered sprite strips, and procedural `.glb` meshes), and general enough for interactive scenes, storyboards, and visual prototyping outside games.
 
 ## Dependencies
-- Python packages (`requirements.txt`): `pillow`, `numpy`, `trimesh`, `scipy`
+- **Python 3.12+** and packages (`requirements.txt`): `pillow`, `numpy`, `trimesh`, `scipy`
 - External tools (installed via `setup_deps.ps1`, not bundled as binaries): Blender (`BlenderFoundation.Blender` via `winget`) and optional local Ollama models for text/card synthesis
 
 ## Quick Start
@@ -74,3 +74,4 @@ python tests/test_studio_invariants.py -v
 
 - **Live capability probe (`GET /api/capabilities`):** Reports availability for `ollama` (installed tags via `OLLAMA_HOST`, default `http://127.0.0.1:11434`, timeout via `OLLAMA_TIMEOUT`, default `120` s), `blender` (including `/Applications/Blender.app/Contents/MacOS/Blender` on macOS), and `trellis` (`TRELLIS_SCRIPT`). The Canvas model selector populates from installed local tags and attaches missing-backend tooltips when optional tools are absent.
 - **Code-only and macOS 3D adapters:** Core Canvas, `Slice 4x2`, `Prep`, Diorama, Three.js Cockpit, and procedural `trimesh` / `numpy` / `scipy` generators run on CPU without a GPU or local LLM. On Apple Silicon macOS, point `TRELLIS_SCRIPT` at a lightweight CLI wrapper (such as TripoSR on PyTorch `mps`) matching `<py> <script> <src_img> <out_glb> <seed> <max_tris>`.
+- **Fresh-clone assets:** Binary `.glb` meshes and generated contact sheets are produced locally (not tracked in git); start from **Spawn** / **+ Upload** or run the local generators under `scripts/`.
