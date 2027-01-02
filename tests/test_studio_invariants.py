@@ -781,6 +781,44 @@ class StudioInvariantTests(unittest.TestCase):
             self.assertIn(fn, defs)
             self.assertLess(defs[fn], main_ln, f'{fn} must be defined before __main__')
 
+    def test_closed_t4_chains_behavioral(self):
+        import http.server, json, shutil, tempfile, threading, urllib.error, urllib.request
+        import studio_job_queue as jq
+        with tempfile.TemporaryDirectory() as td:
+            qp = pathlib.Path(td) / 'q.json'
+            j1 = jq.enqueue_job('n1', tool='auto', path=qp, project='p1', linked='lk1')
+            j2 = jq.enqueue_job('n2', tool='auto', path=qp, project='p2', linked='lk2')
+            self.assertEqual(jq.remove_job(j2['id'], path=qp), 1)
+            done = jq.drain_queue(lambda _j: {'ok': False, 'error': 'sim_fail'}, path=qp, max_jobs=4, project='p1')
+            self.assertEqual(len(done), 1)
+            self.assertEqual(done[0]['status'], 'failed')
+            self.assertEqual(done[0]['id'], j1['id'])
+        tok = getattr(ss, 'TOKEN', None) or getattr(ss, 'STUDIO_TOKEN', None) or getattr(ss, 'SESSION_TOKEN', '')
+        srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), ss.StoryboardHandler)
+        port = srv.server_address[1]
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        seal_dir = ss.STUDIO_ROOT / 'projects' / '_t_sealed_proj'
+        def _post(path, payload):
+            req = urllib.request.Request(f'http://127.0.0.1:{port}{path}', data=json.dumps(payload).encode('utf-8'), headers={'Content-Type': 'application/json', 'Host': f'127.0.0.1:{port}', 'X-Studio-Token': str(tok)}, method='POST')
+            try:
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    return r.status, json.loads(r.read().decode('utf-8'))
+            except urllib.error.HTTPError as e:
+                return e.code, json.loads(e.read().decode('utf-8'))
+        try:
+            c_ok, d_ok = _post('/api/state', {'project': '_t_rev_snap', 'state': {'nodes': [], 'edges': []}})
+            self.assertEqual(c_ok, 200)
+            c_st, d_st = _post('/api/state', {'project': '_t_rev_snap', 'expected_rev': int(d_ok['rev']) - 1, 'state': {'nodes': [{'id': 'bad'}], 'edges': []}})
+            self.assertEqual((c_st, d_st.get('error')), (409, 'rev_conflict'))
+            seal_dir.mkdir(parents=True, exist_ok=True)
+            (seal_dir / 'project_lock.json').write_text(json.dumps({'sealed': True}), encoding='utf-8')
+            c_lk, d_lk = _post('/api/state', {'project': '_t_sealed_proj', 'state': {'nodes': [], 'edges': []}})
+            self.assertEqual((c_lk, d_lk.get('error')), (423, 'project_sealed'))
+        finally:
+            shutil.rmtree(seal_dir, ignore_errors=True)
+            srv.shutdown()
+            srv.server_close()
+
     def test_boundary_edge_tuples_and_ledgers(self):
         import json, pathlib, re
         rt = pathlib.Path(__file__).resolve().parent.parent
