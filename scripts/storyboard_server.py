@@ -133,17 +133,21 @@ def _record_card_artifact(stem, rel, tool):
     mp.write_text(json.dumps(items, indent=2) + '\n', encoding='utf-8')
 
 def ask_ollama(model, prompt, images=None):
-    url = 'http://127.0.0.1' + ':11434/api/generate'
+    url = _ollama_base_url() + '/api/generate'
+    _tmo = max(5, min(600, int(os.environ.get('OLLAMA_TIMEOUT') or 120)))
     payload = {'model': model, 'prompt': str(prompt), 'stream': False}
     if images:
         payload.update(images=images, think=False, format='json')
     data = json.dumps(payload).encode('utf-8')
     req = urllib.request.Request(url, data=data, headers={'Content-Type': 'application/json'})
     try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
+        with urllib.request.urlopen(req, timeout=_tmo) as resp:
             return json.loads(resp.read().decode('utf-8')).get('response', '').strip()
+    except urllib.error.HTTPError as exc:
+        _code = 'model_not_found' if exc.code == 404 else f'ollama_http_{exc.code}'
+        return json.dumps({'ok': False, 'error': _code, 'model': str(model), 'title': 'Model Missing' if exc.code == 404 else 'Ollama Error', 'text': f'{_code}: {model}'})
     except (OSError, TimeoutError, ValueError) as exc:
-        return json.dumps({'title': 'Offline Step', 'text': f'Ollama offline ({type(exc).__name__}); local step output preserved.'})
+        return json.dumps({'ok': False, 'error': 'ollama_offline', 'model': str(model), 'title': 'Offline Step', 'text': f'Ollama offline ({type(exc).__name__}); local step output preserved.'})
 _WARM_TRELLIS_PROC = None
 _WARM_TRELLIS_LOCK = __import__('threading').Lock()
 def _run_trellis_warm(py_exe, src_img, glb_abs, seed, max_tris, env):
