@@ -254,7 +254,12 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
                 b = trimesh.creation.box(extents=(step * 1.05, step * 1.05, depth))
                 b.apply_translation(((gx - grid * 0.5) * step, (grid * 0.5 - gy) * step, 0.0))
                 boxes.append(b)
-        mesh = trimesh.util.concatenate(boxes) if boxes else trimesh.creation.icosphere(subdivisions=2)
+        if not boxes:
+            if not locals().get('allow_primitive_fallback'):
+                raise ValueError('empty_foreground_mask')
+            mesh = trimesh.creation.icosphere(subdivisions=2)
+        else:
+            mesh = trimesh.util.concatenate(boxes)
         trimesh.smoothing.filter_laplacian(mesh, iterations=max(1, smooth_iters))
     else:
         mesh = trimesh.creation.icosphere(subdivisions=3)
