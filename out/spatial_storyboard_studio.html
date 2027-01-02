@@ -122,7 +122,7 @@ const _pk=(n.palette&&n.palette.startsWith('builtin:')&&n.palette!=='builtin:bas
 const _vg=(_bg&&_pk)?_bg.replace(/\.glb$/i,'_'+_pk+'.glb'):_bg;
 return {...n,kind:kindOf(n),glb:_vg,color:n.color||_resolveColor(String(n.t||'')+' '+String(n.txt||'')+' '+rs.join(' ')),rules:rs};
 });
-const _pp=JSON.stringify({project:curProj,promoted_at:new Date().toISOString(),items:app});localStorage.setItem('aether_storyboard_promoted_v1::'+curProj,_pp);localStorage.setItem('aether_storyboard_promoted_v1',_pp);
+const _pp=JSON.stringify({project:curProj,promoted_at:new Date().toISOString(),items:app});localStorage.setItem('aether_storyboard_promoted_v1::'+curProj,_pp);
 location.href='sky_mmo_iso_diorama.html?project='+encodeURIComponent(curProj||'sky_mmo');
 }
 
