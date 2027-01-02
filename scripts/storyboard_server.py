@@ -1115,11 +1115,6 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             return self._json(200, {'ok': True, 'cards': cards})
         self._json(404, {'error': 'unknown endpoint'})
 socketserver.ThreadingTCPServer.allow_reuse_address = True
-if __name__ == '__main__':
-    print('STORYBOARD_SERVER_READY | port=8091', flush=True)
-    with socketserver.ThreadingTCPServer(('127.0.0.1', 8091), StoryboardHandler) as httpd:
-        httpd.serve_forever()
-
 def _find_blender_exe() -> str:
     env_b = str(os.environ.get('BLENDER_EXE') or '').strip()
     if env_b and (pathlib.Path(env_b).is_file() or shutil.which(env_b)):
@@ -1165,3 +1160,9 @@ def _pick_installed_ollama_model(requested: str = '') -> str:
         if pref in names:
             return pref
     return names[0]
+
+if __name__ == '__main__':
+    print('STORYBOARD_SERVER_READY | port=8091', flush=True)
+    with socketserver.ThreadingTCPServer(('127.0.0.1', 8091), StoryboardHandler) as httpd:
+        httpd.serve_forever()
+
