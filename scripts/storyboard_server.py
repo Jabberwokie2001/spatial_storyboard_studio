@@ -426,8 +426,12 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
         if n < 0 or n > 24 * 1024 * 1024:
             return self._json(413, {'ok': False, 'error': 'payload_too_large'})
         body = json.loads(self.rfile.read(n).decode('utf-8')) if n else {}
-        if self.path in ('/api/state', '/api/ops/apply', '/api/ops/propose', '/api/queue', '/api/queue/run') and isinstance(body, dict):
-            if _is_project_sealed(body.get('project') or ''):
+        _sealed_routes = ('/api/state', '/api/ops/apply', '/api/ops/propose', '/api/queue', '/api/queue/run', '/api/queue/remove', '/api/environment', '/api/notes/spatial', '/api/placements', '/api/project_move', '/api/slice_disk', '/api/agent_step', '/api/best_ball', '/api/draft_winner', '/api/draft_delete')
+        if self.path.split('?', 1)[0] in _sealed_routes and isinstance(body, dict):
+            _seal_proj = (body.get('project') or body.get('target_project') or ('sky_mmo' if self.path.split('?', 1)[0] != '/api/queue/run' else '')).strip()
+            if _seal_proj:
+                body['project'] = _seal_proj
+            if _seal_proj and _is_project_sealed(_seal_proj):
                 return self._json(423, {'ok': False, 'error': 'project_sealed'})
         if self.path == '/api/queue':
             import sys as _sys_q
@@ -497,13 +501,15 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 _sf_q = STUDIO_ROOT / 'ledgers' / 'storyboard_state.json'
                 _db_q = json.loads(_sf_q.read_text(encoding='utf-8')) if _sf_q.exists() else {'active': 'default', 'projects': {'default': {'nodes': [], 'edges': []}}}
                 _pk_q = str(jb.get('project') or _db_q.get('active') or 'default')
+                if _is_project_sealed(_pk_q):
+                    return {'dispatched': False, 'ok': False, 'error': 'project_sealed', 'project': _pk_q, 'node_id': str(jb.get('node_id') or '')}
                 _nds_q = _db_q.setdefault('projects', {}).setdefault(_pk_q, {'nodes': [], 'edges': []}).setdefault('nodes', [])
                 _nid_q = str(jb.get('node_id') or '')
                 _nd_q = next((x for x in _nds_q if str(x.get('id')) == _nid_q), jb.get('node') if isinstance(jb.get('node'), dict) else {'id': _nid_q, 't': str(jb.get('title') or _nid_q), 'txt': str(jb.get('txt') or ''), 'img': str(jb.get('img') or '')})
                 _n_note = str(jb.get('notes') or '').strip()
                 if _n_note and isinstance(_nd_q, dict):
                     _nd_q = dict(_nd_q, txt=_n_note)
-                _pl_q = json.dumps({'node': _nd_q, 'tool': str(jb.get('tool') or 'auto'), 'linked': str(jb.get('linked') or '')}).encode('utf-8')
+                _pl_q = json.dumps({'project': _pk_q, 'node': _nd_q, 'tool': str(jb.get('tool') or 'auto'), 'linked': str(jb.get('linked') or '')}).encode('utf-8')
                 _port_q = self.server.server_address[1]
                 _rq_q = _urq.Request(f'http://127.0.0.1:{_port_q}/api/agent_step', data=_pl_q, headers={'Content-Type': 'application/json', 'Host': f'127.0.0.1:{_port_q}', 'X-Studio-Token': self.headers.get('X-Studio-Token', '')}, method='POST')
                 with _urq.urlopen(_rq_q, timeout=180) as _resp_q:

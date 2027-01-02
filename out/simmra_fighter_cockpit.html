@@ -577,7 +577,7 @@ window._setAgentMode = (ag, next) => { const m = window._AGENT_MODES.has(next) ?
 window._RULE_ACTIONS = {
   set_speed: (m, a) => { const v = Number(a && a.value); if (Number.isFinite(v)) m.speed = Math.max(0.02, v); },
   set_react: (m, a) => { if (a && typeof a.value === 'string') m.react = a.value.toLowerCase(); },
-  scale_plume: (m, a) => { const v = Number(a && a.value); if (Number.isFinite(v)) m.plume_scale = Math.max(0.1, Math.min(8, v)); }
+  scale_plume: (m, a, ag) => { const v = Number(a && a.value); if (Number.isFinite(v)) { m.plume_scale = Math.max(0.1, Math.min(8, v)); if (ag && ag.obj && window._attachPlume) window._attachPlume(ag.obj, m.plume, m.plume_scale); } }
 };
 window._evalTypedRules = (ag, pos) => {
   const m = ag && ag.mech;
@@ -588,9 +588,10 @@ window._evalTypedRules = (ag, pos) => {
     const wh = String(r.when || 'always').toLowerCase();
     const rad = Number((r.args && r.args.radius) || m.react_r || 55);
     const pDist = (pos && typeof px === 'number' && typeof pz === 'number') ? Math.hypot(pos.x - px, pos.z - pz) : 0;
+    if (wh !== 'always' && wh !== 'near_player') { m._unsupported_rules = m._unsupported_rules || []; if (!m._unsupported_rules.includes(wh)) m._unsupported_rules.push(wh); continue; }
     if (wh === 'near_player' && pDist > rad) continue;
     const fn = window._RULE_ACTIONS[String(r.do || '').toLowerCase()];
-    if (fn) { fn(m, r.args || {}); fired++; }
+    if (fn) { fn(m, r.args || {}, ag); fired++; }
   }
   return fired;
 };

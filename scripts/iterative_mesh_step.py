@@ -255,7 +255,7 @@ def build_iterative_step(sid: str, img_rel: str = '', prev_glb_rel: str = '', sm
                 b.apply_translation(((gx - grid * 0.5) * step, (grid * 0.5 - gy) * step, 0.0))
                 boxes.append(b)
         if not boxes:
-            if not locals().get('allow_primitive_fallback'):
+            if not allow_primitive:
                 raise ValueError('empty_foreground_mask')
             mesh = trimesh.creation.icosphere(subdivisions=2)
         else:
