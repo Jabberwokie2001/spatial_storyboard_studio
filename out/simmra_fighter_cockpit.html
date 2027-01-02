@@ -574,6 +574,26 @@ window._regAgent = (obj, it) => {
 };
 window._AGENT_MODES = new Set(['patrol', 'chase', 'targeting', 'launching', 'flee', 'avoid', 'frag']);
 window._setAgentMode = (ag, next) => { const m = window._AGENT_MODES.has(next) ? next : 'patrol'; if (ag.mode === 'targeting' && m !== 'targeting' && m !== 'launching') ag.lockT = 0; ag.mode = m; return m; };
+window._RULE_ACTIONS = {
+  set_speed: (m, a) => { const v = Number(a && a.value); if (Number.isFinite(v)) m.speed = Math.max(0.02, v); },
+  set_react: (m, a) => { if (a && typeof a.value === 'string') m.react = a.value.toLowerCase(); },
+  scale_plume: (m, a) => { const v = Number(a && a.value); if (Number.isFinite(v)) m.plume_scale = Math.max(0.1, Math.min(8, v)); }
+};
+window._evalTypedRules = (ag, pos) => {
+  const m = ag && ag.mech;
+  if (!m || !Array.isArray(m.typed_rules) || !m.typed_rules.length) return 0;
+  let fired = 0;
+  for (const r of m.typed_rules) {
+    if (!r || typeof r !== 'object') continue;
+    const wh = String(r.when || 'always').toLowerCase();
+    const rad = Number((r.args && r.args.radius) || m.react_r || 55);
+    const pDist = (pos && typeof px === 'number' && typeof pz === 'number') ? Math.hypot(pos.x - px, pos.z - pz) : 0;
+    if (wh === 'near_player' && pDist > rad) continue;
+    const fn = window._RULE_ACTIONS[String(r.do || '').toLowerCase()];
+    if (fn) { fn(m, r.args || {}); fired++; }
+  }
+  return fired;
+};
 if (!window._cityAabbs) { window._cityAabbs = []; fetch('assets/landmarks/city_sector_0_0.json').then(r => r.ok ? r.json() : null).then(d => { if (d && Array.isArray(d.aabbs)) window._cityAabbs = d.aabbs; }).catch(() => {}); } window._stepAgents = () => { if (window._cityAabbs.length && Array.isArray(window._agents)) { window._agents.forEach(a => { if (!a || !a.obj || (a.mech && a.mech.role === 'building')) return; const ap = a.obj.position; window._cityAabbs.forEach(b => { if (ap.y > b[4]) return; const dx = ap.x - b[0], dz = ap.z - b[1], ox = b[2] + 1.5 - Math.abs(dx), oz = b[3] + 1.5 - Math.abs(dz); if (ox > 0 && oz > 0) { if (ox < oz) ap.x += (dx >= 0 ? ox : -ox); else ap.z += (dz >= 0 ? oz : -oz); } }); }); }
   if (!window._dronesOn) return;
   if (!window._lockRings) { const rG = new THREE.RingGeometry(4.2, 5.1, 24), rM = new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }); window._lockRings = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(rG, rM); m.visible = false; sc.add(m); return m; }); }
@@ -585,6 +605,7 @@ if (!window._cityAabbs) { window._cityAabbs = []; fetch('assets/landmarks/city_s
   for (const ag of window._agents) {
     if (ag.mech.role === 'building') continue;
     const m = ag.mech, pos = ag.obj.position;
+    window._evalTypedRules(ag, pos);
     let tx = hoops[ag.hoop].m.position.x, ty = hoops[ag.hoop].m.position.y, tz = hoops[ag.hoop].m.position.z;
     if (m.patrol === 'orbit') { ag.ang += m.speed / Math.max(20, m.zone_r); tx = m.home_x + Math.cos(ag.ang) * m.zone_r; tz = m.home_z + Math.sin(ag.ang) * m.zone_r; ty = (m.min_alt + m.max_alt) * 0.5; }
     let near = null, nearD = 1e9, sx = 0, sz = 0;
