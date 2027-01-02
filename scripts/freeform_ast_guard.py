@@ -18,6 +18,8 @@ def _validate_freeform_ast(code: str) -> str:
         tree = _ast.parse(code)
     except SyntaxError as exc:
         return f'syntax_error:{exc.msg}'
+    if tree.body and isinstance(tree.body[0], _ast.Expr) and isinstance(tree.body[0].value, _ast.Dict):
+        return 'ollama_error_payload'
     allowed_mods = {'bpy', 'bmesh', 'math', 'mathutils', 'llm_vocab'}
     banned_calls = {'open', 'eval', 'exec', 'compile', '__import__', 'input', 'getattr', 'setattr', 'delattr', 'globals', 'locals', 'vars', 'breakpoint'}
     for node in _ast.walk(tree):
