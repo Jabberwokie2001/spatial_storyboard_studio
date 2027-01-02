@@ -433,24 +433,10 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
                 body['project'] = _seal_proj
             if _seal_proj and _is_project_sealed(_seal_proj):
                 return self._json(423, {'ok': False, 'error': 'project_sealed'})
-        if self.path == '/api/queue':
-            import sys as _sys_q
-            _sys_q.path.insert(0, str(APP_ROOT / 'scripts'))
-            import studio_job_queue as _jq
-            _qp = STUDIO_ROOT / 'ledgers' / 'studio_job_queue.json'
-            _proj_q = str(body.get('project') or '').strip()
-            if not _proj_q:
-                _proj_q = str((json.loads(LEDGER.read_text(encoding='utf-8')) if LEDGER.exists() else {}).get('active') or 'default')
-            _jb = _jq.enqueue_job(body.get('node_id', ''), tool=body.get('tool', 'auto'), notes=body.get('notes', ''), path=_qp, project=_proj_q, node=body.get('node'), linked=body.get('linked', ''))
-            return self._json(200, {'ok': True, 'job': _jb})
-        if self.path == '/api/queue/remove':
-            import sys as _sys_qr
-            _sys_qr.path.insert(0, str(APP_ROOT / 'scripts'))
-            import studio_job_queue as _jqr
-            _qp = STUDIO_ROOT / 'ledgers' / 'studio_job_queue.json'
-            _jid = str(body.get('id') or '')
-            _rem = _jqr.remove_job(_jid, path=_qp)
-            return self._json(200, {'ok': True, 'remaining': _rem})
+        from queue_routes import QUEUE_POST_ROUTES as _queue_routes, handle_queue_post as _handle_queue_post
+        if self.path in _queue_routes:
+            _qst, _qbody = _handle_queue_post(self.path, body, studio_root=STUDIO_ROOT, ledger_path=LEDGER, port=self.server.server_address[1], is_sealed=_is_project_sealed, update_db=update_db)
+            return self._json(_qst, _qbody)
         if self.path in ('/api/ops/apply', '/api/ops/propose'):
             return self._handle_ops_post(body)
         if self.path == '/api/ops/verdict':
@@ -490,39 +476,6 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             ldr.write_text('import bpy\nbpy.ops.wm.read_factory_settings(use_empty=False)\nfor o in list(bpy.context.scene.objects):\n    bpy.data.objects.remove(o, do_unlink=True)\nbpy.ops.import_scene.gltf(filepath=' + repr(str(target)) + ')\nfor o in bpy.context.scene.objects:\n    o.select_set(o.type == "MESH")\nfor a in bpy.context.screen.areas:\n    if a.type == "VIEW_3D":\n        for r in a.regions:\n            if r.type == "WINDOW":\n                with bpy.context.temp_override(area=a, region=r):\n                    bpy.ops.view3d.view_selected()\n', encoding='utf-8')
             subprocess.Popen([bl, '--python', str(ldr)])
             return self._json(200, {'opened': target.relative_to(OUT.resolve()).as_posix()})
-        if self.path == '/api/queue/run':
-            import sys as _sys_q
-            _sys_q.path.insert(0, str(APP_ROOT / 'scripts'))
-            import studio_job_queue as _jq
-            _qp = STUDIO_ROOT / 'ledgers' / 'studio_job_queue.json'
-            _lim = max(1, min(16, int(body.get('max_jobs', 16))))
-            def _exec_job(jb):
-                import urllib.request as _urq
-                _sf_q = STUDIO_ROOT / 'ledgers' / 'storyboard_state.json'
-                _db_q = json.loads(_sf_q.read_text(encoding='utf-8')) if _sf_q.exists() else {'active': 'default', 'projects': {'default': {'nodes': [], 'edges': []}}}
-                _pk_q = str(jb.get('project') or _db_q.get('active') or 'default')
-                if _is_project_sealed(_pk_q):
-                    return {'dispatched': False, 'ok': False, 'error': 'project_sealed', 'project': _pk_q, 'node_id': str(jb.get('node_id') or '')}
-                _nds_q = _db_q.setdefault('projects', {}).setdefault(_pk_q, {'nodes': [], 'edges': []}).setdefault('nodes', [])
-                _nid_q = str(jb.get('node_id') or '')
-                _nd_q = next((x for x in _nds_q if str(x.get('id')) == _nid_q), jb.get('node') if isinstance(jb.get('node'), dict) else {'id': _nid_q, 't': str(jb.get('title') or _nid_q), 'txt': str(jb.get('txt') or ''), 'img': str(jb.get('img') or '')})
-                _n_note = str(jb.get('notes') or '').strip()
-                if _n_note and isinstance(_nd_q, dict):
-                    _nd_q = dict(_nd_q, txt=_n_note)
-                _pl_q = json.dumps({'project': _pk_q, 'node': _nd_q, 'tool': str(jb.get('tool') or 'auto'), 'linked': str(jb.get('linked') or '')}).encode('utf-8')
-                _port_q = self.server.server_address[1]
-                _rq_q = _urq.Request(f'http://127.0.0.1:{_port_q}/api/agent_step', data=_pl_q, headers={'Content-Type': 'application/json', 'Host': f'127.0.0.1:{_port_q}', 'X-Studio-Token': self.headers.get('X-Studio-Token', '')}, method='POST')
-                with _urq.urlopen(_rq_q, timeout=180) as _resp_q:
-                    _res_q = json.loads(_resp_q.read().decode('utf-8'))
-                if isinstance(_res_q.get('next_node'), dict):
-                    _nn_q = dict(_res_q['next_node'], unseen=True)
-                    def _append_q(_db_cur):
-                        _p_cur = str(jb.get('project') or _db_cur.get('active') or _pk_q)
-                        _db_cur.setdefault('projects', {}).setdefault(_p_cur, {'nodes': [], 'edges': []}).setdefault('nodes', []).append(_nn_q)
-                    update_db(_append_q)
-                return {'dispatched': True, 'ok': bool(_res_q.get('ok')), 'tool': str(jb.get('tool') or 'auto'), 'node_id': _nid_q}
-            _done = _jq.drain_queue(_exec_job, path=_qp, max_jobs=_lim, project=body.get('project'))
-            return self._json(200, {'ok': True, 'ran': len(_done), 'items': _done})
         if self.path == '/api/environment':
             _lt = str(body.get('lighting') or 'day').lower()
             if _lt not in ('day', 'dusk', 'moon', 'night'):
