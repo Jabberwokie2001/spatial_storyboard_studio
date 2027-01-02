@@ -504,7 +504,7 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             _wt = str(body.get('weather') or 'clear').lower()
             if _wt not in ('clear', 'overcast', 'rain', 'snow'):
                 _wt = 'clear'
-            _env_obj = {'water_level': max(-20.0, min(40.0, float(body.get('water_level', -0.6)))), 'lighting': _lt, 'weather': _wt, 'terrain_amplitude': max(0.3, min(2.2, float(body.get('terrain_amplitude', 1.0))))}
+            _env_obj = {'water_level': max(-20.0, min(40.0, float(body.get('water_level', -0.6)))), 'lighting': _lt, 'weather': _wt, 'terrain_amplitude': max(0.3, min(2.2, float(body.get('terrain_amplitude', 1.0)))), 'cloud_cover': max(0.0, min(1.0, float(body.get('cloud_cover', 0.25))))}
             _spr = re.sub(r'[^a-zA-Z0-9_-]+', '_', str(body.get('project') or 'sky_mmo')).strip('_') or 'sky_mmo'
             _smp = re.sub(r'[^a-zA-Z0-9_-]+', '_', str(body.get('map') or body.get('sector') or '')).strip('_')
             _ef = STUDIO_ROOT / 'ledgers' / ('sky_mmo_environment.json' if (_spr == 'sky_mmo' and not _smp) else (f'{_spr}__{_smp}_environment.json' if _smp else f'{_spr}_environment.json'))
