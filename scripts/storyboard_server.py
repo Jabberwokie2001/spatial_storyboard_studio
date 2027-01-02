@@ -248,6 +248,23 @@ class StoryboardHandler(http.server.SimpleHTTPRequestHandler):
             _qs = urllib.parse.parse_qs(u.query)
             f = _env_ledger_file('scene_placements', _qs.get('project', ['sky_mmo'])[0], (_qs.get('map') or _qs.get('sector') or [''])[0])
             return self._json(200, {'items': json.loads(f.read_text(encoding='utf-8')) if f.exists() else None})
+        if u.path == '/api/capabilities':
+            try:
+                _ok_ol, _names_ol = _list_ollama_models()
+                _def_ol = next((p for p in ('qwen2.5-coder:14b-instruct-q4_K_M', 'qwen3.5:4b', 'gemma4:12b') if p in _names_ol), _names_ol[0] if _names_ol else '')
+            except Exception:
+                _ok_ol, _names_ol, _def_ol = False, [], ''
+            _mac_bl = '/Applications/Blender.app/Contents/MacOS/Blender'
+            _bl_p = os.environ.get('BLENDER_EXE') or shutil.which('blender') or (_mac_bl if pathlib.Path(_mac_bl).is_file() else '')
+            _bl_ok = bool(_bl_p and (pathlib.Path(_bl_p).is_file() or shutil.which(_bl_p)))
+            _tr_p = os.environ.get('TRELLIS_SCRIPT', r'C:\tools\trellis_to_glb.py')
+            _tr_ok = pathlib.Path(_tr_p).is_file()
+            return self._json(200, {
+                'ok': True,
+                'ollama': {'ok': _ok_ol, 'host': _ollama_base_url(), 'models': _names_ol, 'default': _def_ol},
+                'blender': {'ok': _bl_ok, 'path': _bl_p if _bl_ok else ''},
+                'trellis': {'ok': _tr_ok, 'script': _tr_p if _tr_ok else ''},
+            })
         if u.path == '/api/ollama/models':
             try:
                 _ok_ol, _names_ol = _list_ollama_models()
