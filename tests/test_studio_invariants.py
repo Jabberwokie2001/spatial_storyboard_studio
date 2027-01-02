@@ -776,7 +776,7 @@ class StudioInvariantTests(unittest.TestCase):
         src = (_p.Path(__file__).resolve().parent.parent / 'scripts' / 'storyboard_server.py').read_text(encoding='utf-8')
         tree = _a.parse(src)
         main_ln = next(n.lineno for n in tree.body if isinstance(n, _a.If) and '__main__' in _a.unparse(n.test))
-        defs = {n.name: n.lineno for n in tree.body if isinstance(n, _a.FunctionDef)}
+        defs = {n.name: n.lineno for n in _a.walk(tree) if isinstance(n, _a.FunctionDef)}
         for fn in ('_find_blender_exe', '_ollama_base_url', '_list_ollama_models', '_pick_installed_ollama_model', '_pick_loaded_ollama_model'):
             self.assertIn(fn, defs)
             self.assertLess(defs[fn], main_ln, f'{fn} must be defined before __main__')
