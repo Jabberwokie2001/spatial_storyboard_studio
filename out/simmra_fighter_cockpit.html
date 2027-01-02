@@ -441,31 +441,34 @@ function loop() {
 
   requestAnimationFrame(loop);
 
-  const _gp = (navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean)[0] : null);
-  if (_gp) {
-    const _dz = v => Math.abs(v || 0) < 0.12 ? 0 : v;
-    yaw -= _dz(_gp.axes[0]) * 0.045;
-    const _ly = _dz(_gp.axes[1]); if (_ly) thr = Math.max(-1, Math.min(1, +(thr - _ly * 0.03).toFixed(3)));
-    roll += (_dz(_gp.axes[2]) * 0.65 - roll) * 0.2;
+  let cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), fx = -sy * cp, fy = sp, fz = -cy * cp, rx = cy, rz = -sy;
+  for (let _pt = 0; _pt < (window._simTicks || 0); _pt++) {
+    const _gp = (navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean)[0] : null);
+    if (_gp) {
+      const _dz = v => Math.abs(v || 0) < 0.12 ? 0 : v;
+      yaw -= _dz(_gp.axes[0]) * 0.045;
+      const _ly = _dz(_gp.axes[1]); if (_ly) thr = Math.max(-1, Math.min(1, +(thr - _ly * 0.03).toFixed(3)));
+      roll += (_dz(_gp.axes[2]) * 0.65 - roll) * 0.2;
+    }
+    const mx = Math.abs(mxN) < 0.12 ? 0 : mxN, my = Math.abs(myN) < 0.12 ? 0 : myN;
+    if (keys.i) pitch = Math.max(-1.15, pitch - 0.02);
+    if (keys.k) pitch = Math.min(1.15, pitch + 0.02);
+    pitch = Math.max(-1.15, Math.min(1.15, pitch - my * 0.016));
+    if (keys.y) roll = Math.min(1.2, roll + 0.032);
+    if (keys.u) roll = Math.max(-1.2, roll - 0.032);
+    if (!keys.y && !keys.u) roll *= 0.88;
+    if (keys.h) yaw += 0.032; if (keys.j) yaw -= 0.032;
+    yaw += Math.sin(roll) * 0.022 - mx * 0.012;
+    if (keys["8"]) thr = Math.min(1.0, thr + 0.03);
+    if (keys["7"]) thr = Math.max(-1.0, thr - 0.03);
+    cy = Math.cos(yaw); sy = Math.sin(yaw); cp = Math.cos(pitch); sp = Math.sin(pitch);
+    fx = -sy * cp; fy = sp; fz = -cy * cp; rx = cy; rz = -sy;
+    if (window._supply) { const sp = window._supply; sp.fuel = Math.max(0, sp.fuel - Math.abs(thr) * 0.04); const _dynPad = (window._agents || []).some(a => a && a.mech && Number(a.mech.pad_r) > 0 && a.obj && Math.hypot(px - a.obj.position.x, pz - a.obj.position.z) <= Number(a.mech.pad_r)); let _padRate = (_dynPad || Math.hypot(px - sp.padX, pz - sp.padZ) <= sp.padR) ? 0.6 : 0; (window._agents || []).forEach(a => { const m = a && a.mech; if (m && m.role === 'building' && m.pad_r > 0 && a.obj && Math.hypot(px - a.obj.position.x, pz - a.obj.position.z) <= m.pad_r) _padRate = Math.max(_padRate, (Number(m.refuel_rate) || 25) / 60); }); if (_padRate > 0) { sp.fuel = Math.min(sp.fuelMax, sp.fuel + _padRate); sp.ammo = sp.ammoMax; sp.cargo = sp.cargoCap; } }
+  if (!window._warping) { for (const _a of (window._agents || [])) { const _m = _a && _a.mech; if (_m && _m.warp_map && _a.obj && Math.hypot(px - _a.obj.position.x, ((typeof player !== 'undefined' && player && player.position ? player.position.y : 0) - _a.obj.position.y), pz - _a.obj.position.z) <= (Number(_m.warp_r) || 18)) { window._warping = true; const _q = new URLSearchParams(location.search); const _t = String(_m.warp_map).trim().replace(/[^a-zA-Z0-9._/-]+/g, '_'); if (!_t || _t === 'default') { _q.delete('map'); _q.delete('sector'); } else if (_t.includes('/') || _t.includes('.')) { _q.set('sector', _t); _q.delete('map'); } else { _q.set('map', _t.toLowerCase()); _q.delete('sector'); } location.search = _q.toString(); break; } } }
+  const _rollFx = (window._dodge && performance.now() < window._dodge.activeUntil) ? ((window._dodge.activeUntil - performance.now()) / Math.max(1, window._dodge.durMs)) * Math.PI * 2 : 0;
+  if (typeof player !== 'undefined' && _rollFx) player.rotation.z += _rollFx * 0.08;
+  const _bMul = (window._boost && performance.now() < window._boost.activeUntil) ? window._boost.mult : 1; const _ft = thr * _bMul; px += fx * _ft + rx * (mx * Math.abs(thr) * 0.45); py = Math.max(3, py + fy * _ft); pz += fz * _ft + rz * (mx * Math.abs(thr) * 0.45);
   }
-  const mx = Math.abs(mxN) < 0.12 ? 0 : mxN, my = Math.abs(myN) < 0.12 ? 0 : myN;
-  if (keys.i) pitch = Math.max(-1.15, pitch - 0.02);
-  if (keys.k) pitch = Math.min(1.15, pitch + 0.02);
-  pitch = Math.max(-1.15, Math.min(1.15, pitch - my * 0.016));
-  if (keys.y) roll = Math.min(1.2, roll + 0.032);
-  if (keys.u) roll = Math.max(-1.2, roll - 0.032);
-  if (!keys.y && !keys.u) roll *= 0.88;
-  if (keys.h) yaw += 0.032; if (keys.j) yaw -= 0.032;
-  yaw += Math.sin(roll) * 0.022 - mx * 0.012;
-  if (keys["8"]) thr = Math.min(1.0, thr + 0.03);
-  if (keys["7"]) thr = Math.max(-1.0, thr - 0.03);
-  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-  const fx = -sy * cp, fy = sp, fz = -cy * cp, rx = cy, rz = -sy;
-  if (window._supply) { const sp = window._supply; sp.fuel = Math.max(0, sp.fuel - Math.abs(thr) * 0.04); const _dynPad = (window._agents || []).some(a => a && a.mech && Number(a.mech.pad_r) > 0 && a.obj && Math.hypot(px - a.obj.position.x, pz - a.obj.position.z) <= Number(a.mech.pad_r)); let _padRate = (_dynPad || Math.hypot(px - sp.padX, pz - sp.padZ) <= sp.padR) ? 0.6 : 0; (window._agents || []).forEach(a => { const m = a && a.mech; if (m && m.role === 'building' && m.pad_r > 0 && a.obj && Math.hypot(px - a.obj.position.x, pz - a.obj.position.z) <= m.pad_r) _padRate = Math.max(_padRate, (Number(m.refuel_rate) || 25) / 60); }); if (_padRate > 0) { sp.fuel = Math.min(sp.fuelMax, sp.fuel + _padRate); sp.ammo = sp.ammoMax; sp.cargo = sp.cargoCap; } }
-if (!window._warping) { for (const _a of (window._agents || [])) { const _m = _a && _a.mech; if (_m && _m.warp_map && _a.obj && Math.hypot(px - _a.obj.position.x, ((typeof player !== 'undefined' && player && player.position ? player.position.y : 0) - _a.obj.position.y), pz - _a.obj.position.z) <= (Number(_m.warp_r) || 18)) { window._warping = true; const _q = new URLSearchParams(location.search); const _t = String(_m.warp_map).trim().replace(/[^a-zA-Z0-9._/-]+/g, '_'); if (!_t || _t === 'default') { _q.delete('map'); _q.delete('sector'); } else if (_t.includes('/') || _t.includes('.')) { _q.set('sector', _t); _q.delete('map'); } else { _q.set('map', _t.toLowerCase()); _q.delete('sector'); } location.search = _q.toString(); break; } } }
-const _rollFx = (window._dodge && performance.now() < window._dodge.activeUntil) ? ((window._dodge.activeUntil - performance.now()) / Math.max(1, window._dodge.durMs)) * Math.PI * 2 : 0;
-if (typeof player !== 'undefined' && _rollFx) player.rotation.z += _rollFx * 0.08;
-const _bMul = (window._boost && performance.now() < window._boost.activeUntil) ? window._boost.mult : 1; const _ft = thr * _bMul; px += fx * _ft + rx * (mx * Math.abs(thr) * 0.45); py = Math.max(3, py + fy * _ft); pz += fz * _ft + rz * (mx * Math.abs(thr) * 0.45);
   player.position.set(px, py, pz); player.rotation.y = yaw; player.rotation.x = pitch; player.rotation.z = roll;
 
   if (camMode === 0) { cam.position.set(px + fx * 6, py + fy * 6 + 3, pz + fz * 6); cam.lookAt(px + fx * 200, py + fy * 200, pz + fz * 200); }
